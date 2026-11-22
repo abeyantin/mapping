@@ -15,6 +15,7 @@
   const css = getComputedStyle(document.documentElement);
   const ACCENT = css.getPropertyValue('--accent').trim() || '#2a6cff';
   const INK = css.getPropertyValue('--ink').trim() || '#161616';
+  const UI = parseFloat(css.getPropertyValue('--ui')) || 1;   // size of buttons/boxes/text (set in style.css)
   // Each site's colour (by site number), picked at random; site 3 kept the original blue.
   // Used for the site's fill and outline, its "Site N" box, and the hover tint in the oval.
   const SITE_COLOURS = { 1: '#e83f6f', 2: '#e0a100', 3: '#2a6cff', 4: '#9b5de5', 5: '#e4572e', 6: '#8d6e4c', 7: '#17a398', 8: '#5c9e31' };
@@ -223,7 +224,7 @@
     const g = shape + 'transparent 99.4%, #000 100%)';
     veil.style.webkitMaskImage = g;
     veil.style.maskImage = g;
-    if (loadBtn) { loadBtn.style.left = (ring.left - box.left + ring.width / 2) + 'px'; loadBtn.style.top = (ring.top - box.top + ring.height / 2) + 'px'; }
+    if (loadBtn) { loadBtn.style.left = (ring.left - box.left + ring.width / 2) / UI + 'px'; loadBtn.style.top = (ring.top - box.top + ring.height / 2) / UI + 'px'; }   // / UI: the button is scaled
     const gi = shape + '#000 99.4%, transparent 100%)';   // inside the oval only
     tint.style.webkitMaskImage = gi; tint.style.maskImage = gi;
     if (fog) { fog.style.webkitMaskImage = gi; fog.style.maskImage = gi; }
@@ -245,11 +246,21 @@
   const SNAP_KEY = 'map-snapshot-v6';   // change the number whenever the start view changes
   const intro = !location.hash;
   let fog = null, loadBtn = null;
-  if (intro) {
-    body.classList.add('is-intro', 'map-hidden');
+  function makeFog() {
     fog = document.createElement('div');
     fog.className = 'oval-fog';
     map.getCanvasContainer().insertBefore(fog, veil);
+  }
+  function makeLoadBtn() {
+    loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'load-btn';
+    loadBtn.textContent = 'Press to load map';
+    wrap.appendChild(loadBtn);
+  }
+  if (intro) {
+    body.classList.add('is-intro', 'map-hidden');
+    makeFog();
     try {
       const snap = JSON.parse(localStorage.getItem(SNAP_KEY));
       if (snap && snap.size === wrap.clientWidth + 'x' + wrap.clientHeight) {
@@ -260,11 +271,7 @@
         map.getCanvasContainer().insertBefore(img, fog);
       }
     } catch (e) {}
-    loadBtn = document.createElement('button');
-    loadBtn.type = 'button';
-    loadBtn.className = 'load-btn';
-    loadBtn.textContent = 'Press to load map';
-    wrap.appendChild(loadBtn);
+    makeLoadBtn();
     updateOvalMask();
   }
   function saveSnapshot() {
@@ -276,9 +283,10 @@
       localStorage.setItem(SNAP_KEY, JSON.stringify({ size: w + 'x' + h, img: c.toDataURL('image/jpeg', 0.75) }));
     } catch (e) {}
   }
-  function playIntro() {
+  // mapReadyAlready: true when coming back to the load screen with "home" (the map is loaded)
+  function playIntro(mapReadyAlready = false) {
     const later = (ms, fn) => setTimeout(fn, ms);
-    let ready = false, pressed = false;
+    let ready = mapReadyAlready, pressed = false;
 
     // map loaded: swap the snapshot for the live map (still blurred, so this is invisible)
     const mapReady = () => {
@@ -289,8 +297,10 @@
       if (snap) { snap.style.opacity = 0; later(800, () => snap.remove()); }
       if (pressed) reveal();
     };
-    map.once('idle', mapReady);
-    later(INTRO.maxWait, mapReady);                     // don't wait forever on a slow connection
+    if (!ready) {
+      map.once('idle', mapReady);
+      later(INTRO.maxWait, mapReady);                   // don't wait forever on a slow connection
+    }
 
     loadBtn.addEventListener('click', () => {
       if (pressed) return; pressed = true;
@@ -302,6 +312,8 @@
     let revealed = false;
     function reveal() {
       if (revealed) return; revealed = true;
+      map.setPaintProperty('sites-fill', 'fill-opacity-transition', { duration: INTRO.sites });
+      fog.style.transition = '';                        // (back to the CSS fade time)
       later(INTRO.pause, () => { fog.style.opacity = 0; });    // 1. clear the fog inside the oval
       later(INTRO.pause + INTRO.fog - INTRO.sitesEarly, () => { // 2. sites fade in together
         if (current === -1) {
@@ -326,6 +338,30 @@
     }
   }
   window.addEventListener('resize', updateOvalMask);
+
+  // "home": go right back to the load screen (blurred oval + "Press to load map"), without reloading
+  function backToLoadScreen() {
+    if (body.classList.contains('is-intro')) return;   // already there
+    if (current !== -1) { overviewCamera = null; leaveSite(); }   // fly back out, straightened up
+    else { freeCamera(); fitOverview(); map.once('moveend', () => { if (current === -1) holdOverview(); }); }
+    body.classList.add('is-intro');
+    body.classList.remove('prompt-show', 'prompt-pop');
+    setOverviewMovable(false);
+    hoverSite(-1);
+    map.setPaintProperty('sites-fill', 'fill-opacity-transition', { duration: 600 });
+    map.setPaintProperty('sites-fill', 'fill-opacity', 0);
+    map.setPaintProperty('sites-line', 'line-opacity', 0);
+    tags.forEach(t => { const el = t.getElement(); el.classList.remove('tag-in'); el.classList.add('tag-wait'); });
+    // blur fades back in over the oval, then the button appears
+    makeFog();
+    fog.style.transition = 'opacity .6s ease';
+    fog.style.opacity = 0;
+    makeLoadBtn();
+    loadBtn.classList.add('is-gone');
+    updateOvalMask();
+    requestAnimationFrame(() => requestAnimationFrame(() => { fog.style.opacity = 1; loadBtn.classList.remove('is-gone'); }));
+    playIntro(true);
+  }
 
 
 
@@ -357,6 +393,7 @@
     body.classList.add('is-site');
     hoverSite(-1);
     map.setPaintProperty('sites-line', 'line-opacity', 1);
+    $('timeline').classList.add('is-collapsed');   // each site starts with just the bar chart
     $('site-name').textContent = 'Site ' + p.number;
     $('site-place').textContent = p.name;
     styleSites();
@@ -391,12 +428,14 @@
     // spin back to exactly where the start page was (or the default view if there wasn't one)
     if (overviewCamera) map.easeTo({ ...overviewCamera, duration: 1200 });
     else fitOverview();
-    map.once('moveend', () => { if (current === -1) { holdOverview(); setOverviewMovable(true); } });
+    map.once('moveend', () => { if (current === -1) { holdOverview(); if (!body.classList.contains('is-intro')) setOverviewMovable(true); } });
   }
 
   $('back-btn').addEventListener('click', leaveSite);
   // "Mapping Ecologies" and "Map" in the banner: already on this page, so don't reload.
   // Inside a site they act like "Back to the map"; on the start page they do nothing.
+  // "home" (bottom left): back to the load screen
+  document.querySelector('.home-btn').addEventListener('click', e => { e.preventDefault(); backToLoadScreen(); });
   document.querySelectorAll('.site-header a[href="index.html"]').forEach(a =>
     a.addEventListener('click', e => { e.preventDefault(); leaveSite(); }));
   document.addEventListener('keydown', e => {
@@ -435,7 +474,7 @@
         `</div>` +
       `</div>` +
       `<button type="button" class="flag-pin" aria-label="${esc(sp.name)} observation, ${esc(o.date)}">` +
-        Flags.svg(o.species === 'habitat' || speciesBy[o.species] ? o.species : 'habitat', 34) +
+        Flags.svg(o.species === 'habitat' || speciesBy[o.species] ? o.species : 'habitat', Math.round(34 * UI)) +
       `</button>`;
     el.querySelector('.bubble').addEventListener('click', e => e.stopPropagation());
     el.querySelector('.bubble-speaker').addEventListener('click', e => { e.stopPropagation(); play(o, el); });
@@ -521,13 +560,20 @@
 
   // ---------------------------------------------------------------- timeline
   const range = $('tl-range');
+  // Timeline opens when clicked; clicking the bar chart again, or anywhere else, closes it
+  const tlBox = $('timeline');
+  const tlClose = () => { tlBox.classList.add('is-collapsed'); tlBox.title = 'Show the timeline'; };
+  tlBox.addEventListener('click', e => {
+    if (tlBox.classList.contains('is-collapsed')) { tlBox.classList.remove('is-collapsed'); tlBox.title = ''; }
+    else if (e.target.closest('#tl-bars')) tlClose();
+  });
+  document.addEventListener('pointerdown', e => { if (!tlBox.contains(e.target)) tlClose(); });
   let lastWeek = -1;
 
   function setupTimeline(data) {
     if (!data) {
       $('suggest-body').innerHTML = '<p class="muted">No observations recorded for this site yet.</p>';
       $('tl-date').textContent = '–';
-      $('tl-week').textContent = '';
       $('tl-bars').innerHTML = '';
       return;
     }
@@ -553,6 +599,7 @@
   function render() {
     if (current === -1 || !flags.length) return;
     const today = startDay + Number(range.value);
+    range.style.setProperty('--pct', (Number(range.value) / (Number(range.max) || 1) * 100) + '%');   // filled part of the slider line
     // In a busy week, bubbles of flags older than a day shrink to a small play icon
     // Flags: visible for a week after they were placed, fading as they age
     flags.forEach(f => {
@@ -572,7 +619,6 @@
 
     const week = Math.floor((today - startDay) / 7);
     $('tl-date').textContent = fmt(today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-    $('tl-week').textContent = 'Week ' + (week + 1) + ' of self-build';
     $('tl-bars').querySelectorAll('span').forEach((s, i) => s.classList.toggle('is-now', i === week));
     if (week !== lastWeek) { lastWeek = week; renderSuggestions(week); }
   }
@@ -628,8 +674,8 @@
         <li class="sg sg-${s.type === '+' ? 'pos' : 'neg'}" data-key="${sites[current].properties.number}-${week}-${esc(s.title)}">
           <strong>${esc(s.title)}</strong><p>${esc(s.text)}</p>
           <div class="sg-buttons">
-            <button type="button" class="sg-btn" data-act="action" aria-pressed="false">Action</button>
-            <button type="button" class="sg-btn" data-act="challenge" aria-expanded="false">Challenge</button>
+            <button type="button" class="sg-btn" data-act="action">Action</button>
+            <button type="button" class="sg-btn" data-act="challenge">Challenge</button>
           </div>
           <form class="sg-challenge" hidden>
             <label>Why do you disagree? The ecology model will reply next week.
@@ -641,34 +687,8 @@
       </ol>
       ${links ? `<h4>Links found this week</h4><ul class="links">${links}</ul>` : ''}`;
 
-    // Action / Challenge buttons. Remembered in this browser only (prototype).
-    $('suggest-body').querySelectorAll('.sg').forEach(li => {
-      const key = 'sg:' + li.dataset.key;
-      const status = li.querySelector('.sg-status');
-      const act = li.querySelector('[data-act="action"]');
-      const chal = li.querySelector('[data-act="challenge"]');
-      const form = li.querySelector('.sg-challenge');
-      const show = state => {
-        act.setAttribute('aria-pressed', String(state === 'action'));
-        act.textContent = state === 'action' ? 'Action ✓' : 'Action';
-        chal.classList.toggle('is-on', state === 'challenge');
-        status.hidden = !state;
-        status.textContent = state === 'action' ? 'Added to this week’s actions.'
-          : state === 'challenge' ? 'Challenge sent to the ecology model.' : '';
-      };
-      let state = null;
-      try { state = localStorage.getItem(key); } catch (e) {}
-      show(state);
-      const save = v => { state = v; try { v ? localStorage.setItem(key, v) : localStorage.removeItem(key); } catch (e) {} show(v); };
-      act.addEventListener('click', () => { form.hidden = true; save(state === 'action' ? null : 'action'); });
-      chal.addEventListener('click', () => {
-        if (state === 'challenge') { save(null); return; }
-        form.hidden = !form.hidden;
-        chal.setAttribute('aria-expanded', String(!form.hidden));
-        if (!form.hidden) form.querySelector('textarea').focus();
-      });
-      form.addEventListener('submit', e => { e.preventDefault(); form.hidden = true; save('challenge'); });
-    });
+    // Action / Challenge buttons: they can be pressed but don't do anything yet (prototype).
+    // (Earlier version saved the choice and opened a challenge form; see git history.)
 
     // Hovering a link lights up the flags it is based on
     $('suggest-body').querySelectorAll('.link').forEach(li => {
@@ -700,19 +720,22 @@
   // Its position is remembered in this browser.
   (function makeDraggable(box, handle) {
     const KEY = 'insights-pos';
+    // x, y in screen pixels; the panel is scaled by UI, so its own CSS pixels are divided by UI
     const place = (x, y) => {
       const w = wrap.clientWidth, h = wrap.clientHeight;
-      x = Math.min(Math.max(0, x), w - box.offsetWidth);
-      const top = document.querySelector('.site-header').offsetHeight;   // stay below the banner
-      y = Math.min(Math.max(top, y), h - handle.offsetHeight);
-      box.style.left = x + 'px'; box.style.top = y + 'px'; box.style.right = 'auto';
+      x = Math.min(Math.max(0, x), w - box.getBoundingClientRect().width);
+      const top = document.querySelector('.site-header').getBoundingClientRect().bottom;   // stay below the banner
+      y = Math.min(Math.max(top, y), h - handle.getBoundingClientRect().height);
+      box.style.left = x / UI + 'px'; box.style.top = y / UI + 'px'; box.style.right = 'auto';
       return [x, y];
     };
+    const at = () => { const r = box.getBoundingClientRect(), b = wrap.getBoundingClientRect(); return [r.left - b.left, r.top - b.top]; };
     try { const p = JSON.parse(localStorage.getItem(KEY)); if (p) requestAnimationFrame(() => place(p[0], p[1])); } catch (e) {}
     let start = null;
     handle.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
-      start = { px: e.clientX, py: e.clientY, x: box.offsetLeft, y: box.offsetTop, moved: false };
+      const [x, y] = at();
+      start = { px: e.clientX, py: e.clientY, x, y, moved: false };
       handle.setPointerCapture(e.pointerId);
     });
     handle.addEventListener('pointermove', e => {
@@ -734,7 +757,7 @@
     };
     handle.addEventListener('pointerup', end);
     handle.addEventListener('pointercancel', end);
-    window.addEventListener('resize', () => { if (box.style.left) place(box.offsetLeft, box.offsetTop); });
+    window.addEventListener('resize', () => { if (box.style.left) place(...at()); });
   })($('suggest'), $('suggest-toggle'));
   if (isPhone()) { $('suggest').classList.remove('is-open'); $('suggest-toggle').setAttribute('aria-expanded', 'false'); }
 
@@ -743,12 +766,7 @@
     const flagRows = species.map(s =>
       `<li>${Flags.svg(s.key, 26)}<span>${esc(s.name)}${s.latin ? `<em>${esc(s.latin)}</em>` : ''}</span></li>`).join('');
     $('key-body').innerHTML = `
-      <h4>Flags</h4><ul class="key-flags">${flagRows}</ul>
-      <p class="key-note">Each flag lasts one week on the map, fading as it ages. Tap a speech bubble to hear the recording.</p>
-      <h4>Map</h4><ul class="key-map" id="key-map">
-        <li><span class="key-site"></span>Self-build site</li>
-        <li><span class="key-building"></span>Building</li>
-      </ul>`;
+      <h4>Flags</h4><ul class="key-flags">${flagRows}</ul>`;
   }
 
   // ---------------------------------------------------------------- hash links (#site-3)

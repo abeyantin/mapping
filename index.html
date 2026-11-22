@@ -12,9 +12,9 @@
   <header class="site-header">
     <a class="brand" href="index.html">Mapping Ecologies</a>
     <span class="version">version 1.0 2036</span>
+    <a class="home-btn" href="index.html" title="Back to the start screen">home</a>
     <nav class="site-nav" aria-label="Main">
-      <a href="index.html" aria-current="page">Map</a>
-      <a href="about.html">About</a>
+      <a aria-disabled="true" class="is-disabled">About</a>   <!-- About is switched off for now -->
     </nav>
   </header>
 
@@ -37,8 +37,8 @@
 
     <p class="flag-prompt">Click on a flag to learn more about the observation</p>
 
-    <aside class="suggest is-open" id="suggest" aria-label="Intelligent Insights">
-      <button type="button" class="suggest-head" id="suggest-toggle" aria-expanded="true" title="Show or hide">
+    <aside class="suggest" id="suggest" aria-label="Intelligent Insights">
+      <button type="button" class="suggest-head" id="suggest-toggle" aria-expanded="false" title="Show or hide">
         <span class="suggest-badge" aria-hidden="true">AI</span>
         <span>
           <strong>Intelligent Insights</strong>
@@ -54,7 +54,7 @@
       <div class="key-body" id="key-body"></div>
     </div>
 
-    <div class="timeline" id="timeline">
+    <div class="timeline is-collapsed" id="timeline" title="Show the timeline">
       <button type="button" class="tl-play" id="tl-play" aria-label="Play timeline">&#9654;</button>
       <div class="tl-track">
         <div class="tl-bars" id="tl-bars" aria-hidden="true"></div>
@@ -62,7 +62,6 @@
       </div>
       <div class="tl-label">
         <strong id="tl-date">–</strong>
-        <span id="tl-week"></span>
       </div>
     </div>
 

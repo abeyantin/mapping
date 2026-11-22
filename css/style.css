@@ -18,8 +18,8 @@
   --go: #1e9e4f;            /* "Press to load map" */
   --boundary: #161616;
   --header-h: 56px;
+  --ui: .9;                 /* size of all buttons, boxes and text (1 = original, .9 = 10% smaller) */
   --edge: 30.4px;           /* side margin: lines everything up with "Mapping Ecologies" and the Map/About buttons */
-  --text-edge: calc(var(--edge) + 13.5px);   /* where the "Mapping Ecologies" text starts (box border + padding) */
   --panel-w: 400px;
   --font-display: "Tchig Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-body: "Tchig Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -39,6 +39,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .site-nav { display: flex; gap: 8px; }
 .site-nav a { font-family: var(--font-display); font-size: 15px; color: var(--accent); background: #ffffff; border: 1.5px solid var(--accent); text-decoration: none; padding: 7px 12px; border-radius: 0; }
 .site-nav a:hover, .site-nav a:focus-visible { background: var(--accent); color: #ffffff; }
+.site-nav a.is-disabled { pointer-events: none; cursor: default; }   /* looks the same, does nothing */
 
 /* ---------- Map page ---------- */
 .map-wrap { position: fixed; inset: 0; }   /* map runs up under the transparent banner */
@@ -176,8 +177,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .site-tag {
   --c: var(--accent);   /* the site's own colour, set in js/app.js */
   border: 1.5px solid var(--c); background: var(--surface); color: var(--c);
-  font-family: var(--font-display); font-weight: 700; font-size: 10px; line-height: 1;
-  padding: 4px 6px; border-radius: 0; cursor: pointer; white-space: nowrap;
+  font-family: var(--font-display); font-weight: 700; font-size: calc(10px * var(--ui)); line-height: 1;
+  padding: calc(4px * var(--ui)) calc(6px * var(--ui)); border-radius: 0; cursor: pointer; white-space: nowrap;
   box-shadow: 0 2px 6px rgba(0,0,0,.18);
 }
 .site-tag::after {
@@ -232,7 +233,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .card { background: var(--surface); border-radius: 0; box-shadow: 0 4px 20px rgba(0,0,0,.14); }
 
 .site-bar {
-  position: absolute; top: calc(var(--header-h) + 12px); left: var(--text-edge); right: var(--edge); z-index: 6;
+  position: absolute; top: calc(var(--header-h) + 12px); left: var(--edge); right: var(--edge); z-index: 6;
   display: flex; gap: 10px; align-items: center; flex-wrap: wrap; pointer-events: none;
 }
 .site-bar > * { pointer-events: auto; }
@@ -252,6 +253,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 /* Weekly suggestions (ecology model) */
 .suggest {
   position: absolute; top: calc(var(--header-h) + 12px); right: var(--edge); width: 300px; z-index: 6;
+  opacity: .5;   /* 50% until hovered */
+  border: 1.5px solid #e5322d;   /* red border */
   max-height: calc((100% - var(--header-h) - 12px - 108px) / 2); display: flex; flex-direction: column;
   background: var(--surface); border-radius: 0; box-shadow: 0 4px 20px rgba(0,0,0,.14); overflow: hidden;
 }
@@ -260,6 +263,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   border: 0; background: none; padding: 12px 14px; font: inherit; color: inherit; flex: none;
 }
+.is-site .suggest:hover, .is-site .suggest:focus-within, .suggest.is-dragging { opacity: 1; }
+.is-site .timeline.is-collapsed { opacity: .75; }   /* closed bar chart */
+.is-site .timeline:hover, .is-site .timeline:focus-within { opacity: 1; }
 .suggest.is-dragging { box-shadow: 0 10px 30px rgba(0,0,0,.25); transition: none; }
 .suggest.is-dragging .suggest-head { cursor: grabbing; }
 .suggest-head small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
@@ -293,6 +299,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   border: 1px solid var(--ink); background: var(--surface); color: var(--ink);
 }
 .sg-btn:hover { background: var(--ink); color: var(--bg); }
+.sg-btn:active { transform: translateY(1px); }   /* feels pressed; the buttons do nothing yet */
 .sg-btn[aria-pressed="true"] { background: #2f9e44; border-color: #2f9e44; color: #fff; }
 .sg-btn.is-on { background: #e5484d; border-color: #e5484d; color: #fff; }
 .sg-challenge { margin-top: 8px; display: grid; gap: 6px; }
@@ -336,6 +343,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 /* Timeline */
 .timeline {
   position: absolute; left: var(--edge); right: var(--edge); bottom: 22px; z-index: 6;
+  border: 1.5px solid #e5322d;   /* red border */
+  opacity: .65;   /* open: 65% until hovered (closed bar chart: see .is-collapsed) */
   display: grid; grid-template-columns: 40px 1fr 190px; gap: 14px; align-items: center;
   background: var(--surface); border-radius: 0; box-shadow: 0 4px 20px rgba(0,0,0,.14); padding: 10px 16px 10px 10px;
 }
@@ -348,7 +357,29 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .tl-bars { position: absolute; left: 8px; right: 8px; top: 0; bottom: 22px; display: flex; align-items: flex-end; gap: 1px; }
 .tl-bars span { flex: 1; min-height: 2px; background: #c9d8ff; border-radius: 0; }
 .tl-bars span.is-now { background: var(--accent); }
+/* Collapsed (default): only the bar chart shows, in the same place; click it to open the rest.
+   Click the bar chart again, or anywhere else, to close. --tl-fade = fade time. */
+.timeline { --tl-fade: .75s;   /* fade-in time */
+   transition: opacity var(--tl-fade) ease, transform .4s ease, background-color var(--tl-fade) ease, border-color var(--tl-fade) ease, box-shadow var(--tl-fade) ease; }
+.tl-play, .tl-label, .tl-track input { transition: opacity var(--tl-fade) ease, visibility var(--tl-fade); }   /* everything fades together */
+.tl-bars { cursor: pointer; }
+.timeline.is-collapsed { --tl-fade: .6s;   /* fade-out time */
+  background: transparent; border-color: transparent; box-shadow: none; cursor: pointer; }
+.timeline.is-collapsed .tl-play, .timeline.is-collapsed .tl-label, .timeline.is-collapsed .tl-track input { opacity: 0; visibility: hidden; }
 .tl-track input { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; margin: 0; accent-color: var(--ink); cursor: pointer; }
+/* Slider line: 30% thinner than the browser's default 8px (change --tl-stroke to adjust) */
+.tl-track input { --tl-stroke: 5.6px; -webkit-appearance: none; appearance: none; height: 16px; background: transparent; }
+.tl-track input::-webkit-slider-runnable-track {
+  height: var(--tl-stroke); border-radius: calc(var(--tl-stroke) / 2);
+  background: linear-gradient(to right, var(--ink) var(--pct, 100%), #c9c7c2 var(--pct, 100%));
+}
+.tl-track input::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); border: 0;
+  margin-top: calc((var(--tl-stroke) - 16px) / 2);
+}
+.tl-track input::-moz-range-track { height: var(--tl-stroke); border-radius: calc(var(--tl-stroke) / 2); background: #c9c7c2; }
+.tl-track input::-moz-range-progress { height: var(--tl-stroke); border-radius: calc(var(--tl-stroke) / 2); background: var(--ink); }
+.tl-track input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); border: 0; }
 .tl-label { font-size: 13px; line-height: 1.35; }
 .tl-label strong { display: block; font-family: var(--font-display); font-size: 15px; }
 .tl-label span { color: var(--muted); }
@@ -358,13 +389,14 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 /* "Click on a flag" box (site view) */
 .flag-prompt {
-  position: absolute; top: calc(var(--header-h) + 12px); left: calc(50% + 13.5px); transform: translateX(-50%); z-index: 6; margin: 0;   /* +13.5px: moved right with the back button */
+  position: absolute; top: calc(var(--header-h) + 12px); left: 50%; transform: translateX(-50%); z-index: 6; margin: 0;
   background: #ffffff; color: var(--go); padding: 10px 16px; font-family: var(--font-display); font-size: 14px;
   white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,.15); pointer-events: none; opacity: .5;
+  border: 1.5px dashed #000000;
   transition: opacity .4s ease, visibility .4s;
 }
 .is-overview .flag-prompt { opacity: 0; visibility: hidden; }
-@media (max-width: 1400px) { .flag-prompt { top: calc(var(--header-h) + 62px); left: var(--text-edge); transform: none; } }
+@media (max-width: 1400px) { .flag-prompt { top: calc(var(--header-h) + 62px); left: var(--edge); transform: none; } }
 @media (max-width: 719px) { .flag-prompt { top: calc(var(--header-h) + 62px); right: 12px; white-space: normal; font-size: 13px; padding: 8px 12px; text-align: center; } }
 
 
@@ -422,7 +454,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 /* "version 1.0 2036": bottom centre on the start page; inside a site it drops under the timeline. */
 .version { position: fixed; left: 50%; bottom: 14.9px; transition: bottom .4s ease; transform: translateX(-50%); z-index: 1001; font-family: var(--font-display); font-weight: 400; font-size: 13px; line-height: 16px; color: #8c8b87; white-space: nowrap; pointer-events: none; }
 .is-site .version { bottom: 3px; }
-@media (max-width: 1100px) { .version { left: 12px; transform: none; } }   /* narrower screens: bottom left, clear of the map credit */
+@media (max-width: 1100px) { .version { left: calc(var(--edge) + 6em); transform: none; } }   /* narrower screens: next to "home", clear of the map credit */
+/* "home": same look as the version text, bottom left, in line with it; goes back to the start screen */
+.home-btn { position: fixed; left: var(--edge); bottom: 14.9px; transition: bottom .4s ease, color .15s; z-index: 1001;
+  font-family: var(--font-display); font-weight: 400; font-size: 13px; line-height: 16px; color: #8c8b87; white-space: nowrap; text-decoration: none; }
+.home-btn:hover, .home-btn:focus-visible { color: #000000; text-decoration: underline; }
+.is-site .home-btn { bottom: 3px; }
 @media (max-width: 480px) {
   .site-nav a { padding: 8px 9px; font-size: 14px; }
   .brand span { display: none; }
@@ -430,3 +467,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 /* Square map controls */
 .maplibregl-ctrl-group, .maplibregl-ctrl-group button { border-radius: 0 !important; }
+
+
+/* ---------- Overall size of the interface (--ui at the top) ----------
+   The map and the oval stay the same size; everything on top of them is scaled. */
+.site-header, .site-bar, .flag-prompt, .suggest, .key, .timeline, .oval-prompt, .load-btn,
+.version, .home-btn, .map-credit, .maplibregl-ctrl-bottom-right, .flag .bubble, .text-page { zoom: var(--ui); }
