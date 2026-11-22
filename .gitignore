@@ -4,3 +4,9 @@ geojson polygons/
 *.dmg
 *.zip
 Screenshot *.png
+*.3dm
+*.3dm.rhl
+*.3dmbak
+
+# Rhino / 3D exports (kept locally, not published)
+*.glb
