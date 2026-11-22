@@ -18,6 +18,8 @@
   --go: #1e9e4f;            /* "Press to load map" */
   --boundary: #161616;
   --header-h: 56px;
+  --edge: 30.4px;           /* side margin: lines everything up with "Mapping Ecologies" and the Map/About buttons */
+  --text-edge: calc(var(--edge) + 13.5px);   /* where the "Mapping Ecologies" text starts (box border + padding) */
   --panel-w: 400px;
   --font-display: "Tchig Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --font-body: "Tchig Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -30,7 +32,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .site-header {
   position: fixed; inset: 0 0 auto 0; height: var(--header-h); z-index: 1000;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 16.8px 30.4px 0; background: transparent; border-bottom: none;   /* top padding moves the title and buttons down, side padding brings them in */
+  padding: 16.8px var(--edge) 0; background: transparent; border-bottom: none;   /* top padding moves the title and buttons down, side padding brings them in */
 }
 .brand { font-family: var(--font-display); font-weight: 400; font-size: 18px; color: var(--accent); background: #ffffff; border: 1.5px solid var(--accent); padding: 6px 12px; text-decoration: none; letter-spacing: -0.01em; }
 .brand span { font-weight: 400; color: var(--muted); }
@@ -156,7 +158,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .is-site .oval-prompt { opacity: 0; visibility: hidden; }
 /* Site view: the site gets its own oval. Inside = map, outside = white.
    The ring's position sets the oval; js/app.js cuts the matching hole in the white. */
-.is-site .oval-veil { background: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.is-site .oval-veil { background: rgba(255, 255, 255, .82); -webkit-backdrop-filter: none; backdrop-filter: none; }   /* rest of the map faintly visible (raise .82 to hide more) */
 .is-site .oval-ring { left: 18%; right: 18%; top: calc(var(--header-h) + 112px); bottom: 112px; }   /* centred on screen */
 
 @media (max-width: 719px) {
@@ -230,7 +232,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .card { background: var(--surface); border-radius: 0; box-shadow: 0 4px 20px rgba(0,0,0,.14); }
 
 .site-bar {
-  position: absolute; top: calc(var(--header-h) + 12px); left: 12px; right: 12px; z-index: 6;
+  position: absolute; top: calc(var(--header-h) + 12px); left: var(--text-edge); right: var(--edge); z-index: 6;
   display: flex; gap: 10px; align-items: center; flex-wrap: wrap; pointer-events: none;
 }
 .site-bar > * { pointer-events: auto; }
@@ -249,7 +251,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 /* Weekly suggestions (ecology model) */
 .suggest {
-  position: absolute; top: calc(var(--header-h) + 12px); right: 12px; width: 300px; z-index: 6;
+  position: absolute; top: calc(var(--header-h) + 12px); right: var(--edge); width: 300px; z-index: 6;
   max-height: calc((100% - var(--header-h) - 12px - 108px) / 2); display: flex; flex-direction: column;
   background: var(--surface); border-radius: 0; box-shadow: 0 4px 20px rgba(0,0,0,.14); overflow: hidden;
 }
@@ -312,7 +314,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 /* Key */
 .key {
-  position: absolute; left: 12px; bottom: 108px; z-index: 6; max-width: calc(100% - 24px);
+  position: absolute; left: var(--edge); bottom: 108px; z-index: 6; max-width: calc(100% - 2 * var(--edge));
   background: var(--surface); border-radius: 0; box-shadow: 0 4px 20px rgba(0,0,0,.14);
 }
 .key-head {
@@ -333,7 +335,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 /* Timeline */
 .timeline {
-  position: absolute; left: 12px; right: 12px; bottom: 22px; z-index: 6;
+  position: absolute; left: var(--edge); right: var(--edge); bottom: 22px; z-index: 6;
   display: grid; grid-template-columns: 40px 1fr 190px; gap: 14px; align-items: center;
   background: var(--surface); border-radius: 0; box-shadow: 0 4px 20px rgba(0,0,0,.14); padding: 10px 16px 10px 10px;
 }
@@ -356,13 +358,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 /* "Click on a flag" box (site view) */
 .flag-prompt {
-  position: absolute; top: calc(var(--header-h) + 12px); left: 50%; transform: translateX(-50%); z-index: 6; margin: 0;
+  position: absolute; top: calc(var(--header-h) + 12px); left: calc(50% + 13.5px); transform: translateX(-50%); z-index: 6; margin: 0;   /* +13.5px: moved right with the back button */
   background: #ffffff; color: var(--go); padding: 10px 16px; font-family: var(--font-display); font-size: 14px;
   white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,.15); pointer-events: none; opacity: .5;
   transition: opacity .4s ease, visibility .4s;
 }
 .is-overview .flag-prompt { opacity: 0; visibility: hidden; }
-@media (max-width: 1400px) { .flag-prompt { top: calc(var(--header-h) + 62px); left: 12px; transform: none; } }
+@media (max-width: 1400px) { .flag-prompt { top: calc(var(--header-h) + 62px); left: var(--text-edge); transform: none; } }
 @media (max-width: 719px) { .flag-prompt { top: calc(var(--header-h) + 62px); right: 12px; white-space: normal; font-size: 13px; padding: 8px 12px; text-align: center; } }
 
 
