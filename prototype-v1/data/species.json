@@ -1,0 +1,15 @@
+[
+  { "key": "bumblebee",   "name": "Buff-tailed bumblebee", "latin": "Bombus terrestris",     "colour": "#f5c400", "ink": "#1a1a1a", "pattern": "hstripes",   "months": [3,4,5,6,7,8,9,10] },
+  { "key": "frog",        "name": "Common frog",           "latin": "Rana temporaria",       "colour": "#3aa655", "ink": "#0f4d22", "pattern": "dots",       "months": [2,3,4,5,6,7,8,9,10] },
+  { "key": "hedgehog",    "name": "Hedgehog",              "latin": "Erinaceus europaeus",   "colour": "#8a5a2b", "ink": "#f3e2c7", "pattern": "chevron",    "months": [4,5,6,7,8,9,10] },
+  { "key": "robin",       "name": "Robin",                 "latin": "Erithacus rubecula",    "colour": "#e8562a", "ink": "#e8562a", "pattern": "solid",      "months": [1,2,3,4,5,6,7,8,9,10,11,12] },
+  { "key": "birch",       "name": "Silver birch",          "latin": "Betula pendula",        "colour": "#ffffff", "ink": "#1a1a1a", "pattern": "dashes",     "months": [1,2,3,4,5,6,7,8,9,10,11,12] },
+  { "key": "willowherb",  "name": "Rosebay willowherb",    "latin": "Chamaenerion angustifolium", "colour": "#c2188b", "ink": "#ffb3e3", "pattern": "vstripes", "months": [5,6,7,8,9] },
+  { "key": "knotweed",    "name": "Japanese knotweed (invasive)", "latin": "Reynoutria japonica", "colour": "#ff8a00", "ink": "#1a1a1a", "pattern": "crosshatch", "months": [4,5,6,7,8,9,10] },
+  { "key": "ladybird",    "name": "Seven-spot ladybird",   "latin": "Coccinella septempunctata", "colour": "#d7191c", "ink": "#1a1a1a", "pattern": "spots",  "months": [4,5,6,7,8,9] },
+  { "key": "heron",       "name": "Grey heron",            "latin": "Ardea cinerea",         "colour": "#8c96a0", "ink": "#ffffff", "pattern": "diagonal",   "months": [1,2,3,4,5,6,7,8,9,10,11,12] },
+  { "key": "bramble",     "name": "Bramble",               "latin": "Rubus fruticosus",      "colour": "#5b2a86", "ink": "#c9a7ea", "pattern": "chequer",    "months": [1,2,3,4,5,6,7,8,9,10,11,12] },
+  { "key": "fox",         "name": "Red fox",               "latin": "Vulpes vulpes",         "colour": "#c4511a", "ink": "#ffffff", "pattern": "tip",        "months": [1,2,3,4,5,6,7,8,9,10,11,12] },
+  { "key": "interaction", "name": "Interaction between species", "latin": "",                "colour": "#ffffff", "ink": "#1a1a1a", "pattern": "split",      "months": [] },
+  { "key": "habitat",     "name": "Soil, water or habitat note", "latin": "",                "colour": "#0f9d9a", "ink": "#ffffff", "pattern": "ring",       "months": [] }
+]
