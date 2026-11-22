@@ -15,6 +15,11 @@
   const css = getComputedStyle(document.documentElement);
   const ACCENT = css.getPropertyValue('--accent').trim() || '#2a6cff';
   const INK = css.getPropertyValue('--ink').trim() || '#161616';
+  // Each site's colour (by site number), picked at random; site 3 kept the original blue.
+  // Used for the site's fill and outline, its "Site N" box, and the hover tint in the oval.
+  const SITE_COLOURS = { 1: '#e83f6f', 2: '#e0a100', 3: '#2a6cff', 4: '#9b5de5', 5: '#e4572e', 6: '#8d6e4c', 7: '#17a398', 8: '#5c9e31' };
+  const HOVER_TINT = 0.5;   // strength of the hover tint inside the oval (0 = none, 1 = solid colour)
+  const siteColour = f => SITE_COLOURS[f.properties.number] || ACCENT;
 
   const $ = id => document.getElementById(id);
   const body = document.body;
@@ -50,7 +55,8 @@
 
   const map = new maplibregl.Map({
     container: 'map', style, center: [-4.297, 55.893], zoom: 15, pitch: PITCH_OVERVIEW, maxPitch: 60, renderWorldCopies: false,
-    maxZoom: 19, attributionControl: false
+    maxZoom: 19, attributionControl: false,
+    preserveDrawingBuffer: true   // lets the page save a snapshot of the map for the next visit (see "intro")
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
 
@@ -76,51 +82,87 @@
 
   // Lock the map to Maryhill: the overview is the furthest out you can zoom, and you can't
   // pan beyond what the overview shows. Nothing outside it is loaded.
-  // Start page: the map is fixed; only the sites can be clicked. Inside a site it can move.
+  // Start page: the map can be spun round and tilted a little (right-click drag, or Ctrl + drag;
+  // two fingers on a phone) and nudged very slightly in any direction, but not zoomed. Inside a site it can move more.
+  const OVERVIEW_PAN = 0.08;   // how far the start page can be nudged, compared with the oval's width (0 = not at all)
+  const OVERVIEW_TILT = 15;    // how many degrees the start page can be tilted up or down (0 = fixed)
   const HANDLERS = ['dragPan', 'scrollZoom', 'boxZoom', 'dragRotate', 'keyboard', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch'];
   function setMovable(on) {
     HANDLERS.forEach(h => map[h] && (on ? map[h].enable() : map[h].disable()));
     if (on) { map.touchZoomRotate.disableRotation(); }
   }
+  function setOverviewMovable(on) {
+    HANDLERS.forEach(h => map[h] && map[h].disable());
+    if (!on) return;
+    map.dragPan.enable();
+    map.dragRotate.enable();
+    map.touchZoomRotate.enable();        // two-finger spin; zoom is held still by min/max zoom
+    map.touchZoomRotate.enableRotation();
+    map.touchPitch.enable();             // two fingers up/down to tilt
+  }
 
   let overviewLock = null;
   function lockToOverview() {
     if (current !== -1) return;
-    map.setMaxBounds(null);
+    freeCamera();
     map.setMinZoom(0);
     fitOverview(0);
-    overviewLock = { bounds: map.getBounds(), zoom: map.getZoom() };
-    map.setMaxBounds(overviewLock.bounds);
+    overviewLock = { zoom: map.getZoom() };
+    holdOverview();
+  }
+  // Start page limits: one zoom level, one tilt, and only a small nudge from the middle
+  function holdOverview() {
     map.setMinZoom(overviewLock.zoom);
+    map.setMaxZoom(overviewLock.zoom);
+    map.setMinPitch(PITCH_OVERVIEW - OVERVIEW_TILT);
+    map.setMaxPitch(PITCH_OVERVIEW + OVERVIEW_TILT);
+    panOval = panLimit(OVERVIEW_PAN, true);   // same distance up/down as left/right
+  }
+  // Lift the start page limits (before flying into a site or back out)
+  function freeCamera() {
+    panOval = null;
+    map.setMaxBounds(null);
+    map.setMaxZoom(19);
+    map.setMinPitch(0);
+    map.setMaxPitch(60);
+    if (overviewLock) map.setMinZoom(overviewLock.zoom);
   }
 
   // Zoom-out block inside a site: you can zoom out SITE_ZOOM_OUT levels from the site's
   // starting view (0 = none, 0.35 = very slightly, 1 = twice as far out).
   const SITE_ZOOM_OUT = 0.35;
+  // Clicking a site spins the map this many degrees, randomly left or right
+  const SITE_SPIN = 30;
   // No panning away: the pan limit is an oval with the same shape as the black ring.
   // The middle of the ring can move anywhere inside that oval, centred on the site.
   // SITE_PAN = size of the pan oval compared with the ring (0.5 = half its size).
   const SITE_PAN = 0.5;
-  let siteOval = null;   // { c: centre (lng/lat), rx, ry: radii in degrees }
+  let panOval = null;    // where the middle of the view may go: { c: centre (lng/lat), rx, ry: radii in degrees }
   function ringCentre() {
     const ring = $('oval-ring').getBoundingClientRect();
     const box = wrap.getBoundingClientRect();
     return { x: ring.left - box.left + ring.width / 2, y: ring.top - box.top + ring.height / 2, rx: ring.width / 2, ry: ring.height / 2 };
+  }
+  // An oval the same shape as the ring, `scale` times its size, around the current view
+  // (even = true: a circle on screen instead, so up/down goes as far as left/right)
+  function panLimit(scale, even) {
+    const o = ringCentre();
+    const c = map.unproject([o.x, o.y]);
+    const e = map.unproject([o.x + o.rx * scale, o.y]);
+    const n = map.unproject([o.x, o.y - (even ? o.rx : o.ry) * scale]);
+    return { c, rx: Math.abs(e.lng - c.lng) || 1e-9, ry: Math.abs(n.lat - c.lat) || 1e-9 };
   }
   function lockToSite(i) {
     map.once('moveend', () => {
       if (current !== i) return;
       map.setMaxBounds(null);
       map.setMinZoom(map.getZoom() - SITE_ZOOM_OUT);
-      const o = ringCentre();
-      const c = map.unproject([o.x, o.y]);
-      const e = map.unproject([o.x + o.rx * SITE_PAN, o.y]);
-      const n = map.unproject([o.x, o.y - o.ry * SITE_PAN]);
-      siteOval = { c, rx: Math.abs(e.lng - c.lng), ry: Math.abs(n.lat - c.lat) };
+      panOval = panLimit(SITE_PAN);
     });
   }
   map.on('move', () => {
-    if (current === -1 || !siteOval) return;
+    const siteOval = panOval;
+    if (!siteOval) return;
     const o = ringCentre();
     const p = map.unproject([o.x, o.y]);
     const dx = (p.lng - siteOval.c.lng) / siteOval.rx, dy = (p.lat - siteOval.c.lat) / siteOval.ry;
@@ -133,12 +175,6 @@
     map.transform.center = new maplibregl.LngLat(m.lng + (tLng - p.lng), m.lat + (tLat - p.lat));
     map.triggerRepaint();
   });
-  function unlockSite() {
-    siteOval = null;
-    if (!overviewLock) return;
-    map.setMinZoom(overviewLock.zoom);
-    map.setMaxBounds(overviewLock.bounds);
-  }
 
   // Fit all sites inside the oval (the largest rectangle that fits in an ellipse is ~0.7 of it)
   // Padding that fits a shape inside the oval ring (extraTop leaves room for labels)
@@ -164,13 +200,130 @@
   // oval's edge) but below the zoom buttons
   map.getCanvasContainer().appendChild(veil);
   map.getCanvasContainer().appendChild($('oval-ring'));
+  // Hover tint: when a site is hovered on the start page, everything inside the oval takes on
+  // a tint of that site's colour (fades in/out, see .oval-tint in style.css).
+  // It sits just above the map but under the "Site N" boxes.
+  const tint = document.createElement('div');
+  tint.className = 'oval-tint';
+  map.getCanvas().after(tint);
+  let hovered = -1;
+  function hoverSite(i) {
+    if (current !== -1 || body.classList.contains('is-intro')) i = -1;
+    if (i === hovered) return;
+    hovered = i;
+    if (i === -1) { tint.style.opacity = 0; return; }
+    tint.style.backgroundColor = sites[i].properties.colour;
+    tint.style.opacity = HOVER_TINT;
+  }
   function updateOvalMask() {
     const ring = $('oval-ring').getBoundingClientRect();
     const box = wrap.getBoundingClientRect();
-    const g = `radial-gradient(${(ring.width / 2).toFixed(1)}px ${(ring.height / 2).toFixed(1)}px at ` +
-      `${(ring.left - box.left + ring.width / 2).toFixed(1)}px ${(ring.top - box.top + ring.height / 2).toFixed(1)}px, transparent 99.4%, #000 100%)`;
+    const shape = `radial-gradient(${(ring.width / 2).toFixed(1)}px ${(ring.height / 2).toFixed(1)}px at ` +
+      `${(ring.left - box.left + ring.width / 2).toFixed(1)}px ${(ring.top - box.top + ring.height / 2).toFixed(1)}px, `;
+    const g = shape + 'transparent 99.4%, #000 100%)';
     veil.style.webkitMaskImage = g;
     veil.style.maskImage = g;
+    if (loadBtn) { loadBtn.style.left = (ring.left - box.left + ring.width / 2) + 'px'; loadBtn.style.top = (ring.top - box.top + ring.height / 2) + 'px'; }
+    const gi = shape + '#000 99.4%, transparent 100%)';   // inside the oval only
+    tint.style.webkitMaskImage = gi; tint.style.maskImage = gi;
+    if (fog) { fog.style.webkitMaskImage = gi; fog.style.maskImage = gi; }
+  }
+
+  // ---------------------------------------------------------------- intro (page load)
+  // While loading: the whole map is blurred, with the blue oval border and no sites.
+  //  - Outside the oval a saved snapshot of the map (from the last visit) shows straight away,
+  //    so the surroundings never visibly reload. The live map loads hidden underneath and
+  //    swaps in once every tile has arrived. (First visit: no snapshot yet.)
+  //  - Inside the oval is blurred like the outside ("fog"), with a "Press to load map" button.
+  // When the button is pressed:
+  //  1. the fog inside the oval slowly clears,
+  //  2. the blue sites fade in together,
+  //  3. the "Site N" boxes appear one by one, in a random order each time,
+  //  4. "Click on a self-build site to enter" pops in.
+  // Times in milliseconds: tweak to change the pace.
+  const INTRO = { pause: 300, fog: 2200, sitesEarly: 1350, sites: 1200, tags: 3000, tagGap: 240, promptShift: -400, maxWait: 6000 };   // sitesEarly: sites start fading in this long before the fog has finished; promptShift: prompt fade vs halfway through the boxes   // fog must match .oval-fog's transition in style.css
+  const SNAP_KEY = 'map-snapshot-v6';   // change the number whenever the start view changes
+  const intro = !location.hash;
+  let fog = null, loadBtn = null;
+  if (intro) {
+    body.classList.add('is-intro', 'map-hidden');
+    fog = document.createElement('div');
+    fog.className = 'oval-fog';
+    map.getCanvasContainer().insertBefore(fog, veil);
+    try {
+      const snap = JSON.parse(localStorage.getItem(SNAP_KEY));
+      if (snap && snap.size === wrap.clientWidth + 'x' + wrap.clientHeight) {
+        const img = new Image();
+        img.className = 'map-snap';
+        img.alt = '';
+        img.src = snap.img;
+        map.getCanvasContainer().insertBefore(img, fog);
+      }
+    } catch (e) {}
+    loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'load-btn';
+    loadBtn.textContent = 'Press to load map';
+    wrap.appendChild(loadBtn);
+    updateOvalMask();
+  }
+  function saveSnapshot() {
+    try {
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(map.getCanvas(), 0, 0, w, h);
+      localStorage.setItem(SNAP_KEY, JSON.stringify({ size: w + 'x' + h, img: c.toDataURL('image/jpeg', 0.75) }));
+    } catch (e) {}
+  }
+  function playIntro() {
+    const later = (ms, fn) => setTimeout(fn, ms);
+    let ready = false, pressed = false;
+
+    // map loaded: swap the snapshot for the live map (still blurred, so this is invisible)
+    const mapReady = () => {
+      if (ready) return; ready = true;
+      saveSnapshot();                                   // the map with no sites on it, for next time
+      body.classList.remove('map-hidden');
+      const snap = document.querySelector('.map-snap');
+      if (snap) { snap.style.opacity = 0; later(800, () => snap.remove()); }
+      if (pressed) reveal();
+    };
+    map.once('idle', mapReady);
+    later(INTRO.maxWait, mapReady);                     // don't wait forever on a slow connection
+
+    loadBtn.addEventListener('click', () => {
+      if (pressed) return; pressed = true;
+      loadBtn.classList.add('is-gone');
+      later(400, () => loadBtn.remove());
+      if (ready) reveal();                              // otherwise it starts as soon as the map is ready
+    });
+
+    let revealed = false;
+    function reveal() {
+      if (revealed) return; revealed = true;
+      later(INTRO.pause, () => { fog.style.opacity = 0; });    // 1. clear the fog inside the oval
+      later(INTRO.pause + INTRO.fog - INTRO.sitesEarly, () => { // 2. sites fade in together
+        if (current === -1) {
+          map.setPaintProperty('sites-fill', 'fill-opacity', 0.85);
+          map.setPaintProperty('sites-line', 'line-opacity', 1);
+        }
+        later(INTRO.tags - (INTRO.pause + INTRO.fog - INTRO.sitesEarly), () => {   // tags: when the boxes start, counted from the button press                      // 3. "Site N" boxes, random order
+          const order = tags.map((t, i) => i).sort(() => Math.random() - 0.5);
+          order.forEach((i, n) => later(n * INTRO.tagGap, () => tags[i].getElement().classList.add('tag-in')));
+          // the prompt fades in quickly, halfway through the boxes appearing
+          later((order.length - 1) * INTRO.tagGap / 2 + INTRO.promptShift, () => body.classList.add('prompt-show'));
+          later(order.length * INTRO.tagGap + 300, () => {   // 4. the prompt pops in
+            body.classList.remove('is-intro');
+            if (current === -1) setOverviewMovable(true);   // now the map can be spun and nudged
+            body.classList.add('prompt-pop');
+            fog.remove();
+            fog = null;
+            map.setPaintProperty('sites-fill', 'fill-opacity-transition', { duration: 600 });
+          });
+        });
+      });
+    }
   }
   window.addEventListener('resize', updateOvalMask);
 
@@ -190,20 +343,29 @@
   }
 
   // ---------------------------------------------------------------- enter / leave a site
+  let overviewCamera = null;   // the start page view (incl. any spin/nudge) to return to
   async function enterSite(i, { updateHash = true } = {}) {
     stopPlay();
     clearFlags();
+    if (current === -1 && map.loaded()) {
+      const c = map.getCenter();
+      overviewCamera = { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+    }
     current = i;
     const f = sites[i], p = f.properties;
     body.classList.remove('is-overview');
     body.classList.add('is-site');
+    hoverSite(-1);
+    map.setPaintProperty('sites-line', 'line-opacity', 1);
     $('site-name').textContent = 'Site ' + p.number;
     $('site-place').textContent = p.name;
     styleSites();
     updateOvalMask();
-    unlockSite();
+    freeCamera();
     setMovable(true);
-    map.fitBounds(bboxOf(f), { padding: ovalPadding(0), maxZoom: 19, duration: 1400, pitch: PITCH_SITE, bearing: 0 });
+    // spin SITE_SPIN degrees left or right (picked at random) on the way in
+    const spin = (Math.random() < 0.5 ? -1 : 1) * SITE_SPIN;
+    map.fitBounds(bboxOf(f), { padding: ovalPadding(0), maxZoom: 19, duration: 1400, pitch: PITCH_SITE, bearing: map.getBearing() + spin });
     lockToSite(i);
     if (updateHash) history.replaceState(null, '', '#site-' + p.number);
 
@@ -221,14 +383,22 @@
     body.classList.remove('is-site');
     body.classList.add('is-overview');
     styleSites();
+    tags.forEach(t => t.getElement().classList.add('tag-in'));   // in case the intro was cut short
     history.replaceState(null, '', location.pathname + location.search);
     updateOvalMask();
-    unlockSite();
+    freeCamera();
     setMovable(false);
-    fitOverview();
+    // spin back to exactly where the start page was (or the default view if there wasn't one)
+    if (overviewCamera) map.easeTo({ ...overviewCamera, duration: 1200 });
+    else fitOverview();
+    map.once('moveend', () => { if (current === -1) { holdOverview(); setOverviewMovable(true); } });
   }
 
   $('back-btn').addEventListener('click', leaveSite);
+  // "Mapping Ecologies" and "Map" in the banner: already on this page, so don't reload.
+  // Inside a site they act like "Back to the map"; on the start page they do nothing.
+  document.querySelectorAll('.site-header a[href="index.html"]').forEach(a =>
+    a.addEventListener('click', e => { e.preventDefault(); leaveSite(); }));
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && openFlag) return closeFlag();
     if (e.key === 'Escape' && current !== -1) leaveSite();
@@ -533,7 +703,8 @@
     const place = (x, y) => {
       const w = wrap.clientWidth, h = wrap.clientHeight;
       x = Math.min(Math.max(0, x), w - box.offsetWidth);
-      y = Math.min(Math.max(0, y), h - handle.offsetHeight);
+      const top = document.querySelector('.site-header').offsetHeight;   // stay below the banner
+      y = Math.min(Math.max(top, y), h - handle.offsetHeight);
       box.style.left = x + 'px'; box.style.top = y + 'px'; box.style.right = 'auto';
       return [x, y];
     };
@@ -597,6 +768,7 @@
       fetch('data/maryhill-boundary.geojson', { cache: 'no-cache' }).then(r => r.json()).catch(() => null)
     ]);
     sites = siteData.features;
+    sites.forEach(f => { f.properties.colour = siteColour(f); });
     species = speciesData;
     speciesBy = Object.fromEntries(species.map(s => [s.key, s]));
     Flags.install(species);
@@ -609,9 +781,11 @@
     }
     map.addSource('sites', { type: 'geojson', data: siteData });
     map.addLayer({ id: 'sites-fill', type: 'fill', source: 'sites',
-      paint: { 'fill-color': ACCENT, 'fill-opacity': 0.85, 'fill-opacity-transition': { duration: 600 } } });
+      paint: { 'fill-color': ['get', 'colour'], 'fill-opacity': intro ? 0 : 0.85,
+               'fill-opacity-transition': { duration: intro ? INTRO.sites : 600 } } });
     map.addLayer({ id: 'sites-line', type: 'line', source: 'sites',
-      paint: { 'line-color': ACCENT, 'line-width': 2 } });
+      paint: { 'line-color': ['get', 'colour'], 'line-width': 2, 'line-opacity': intro ? 0 : 1,
+               'line-opacity-transition': { duration: intro ? INTRO.sites : 300 } } });
 
     map.addLayer({ id: 'buildings-3d', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13,
       paint: {
@@ -626,27 +800,33 @@
       const [[a], [c, d]] = bboxOf(f);
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = 'site-tag';
+      el.className = intro ? 'site-tag tag-wait' : 'site-tag';
       el.textContent = 'Site ' + f.properties.number;
+      el.style.setProperty('--c', f.properties.colour);
+      el.addEventListener('mouseenter', () => hoverSite(i));
+      el.addEventListener('mouseleave', () => hoverSite(-1));
       el.setAttribute('aria-label', 'Enter site ' + f.properties.number + ', ' + f.properties.name);
       el.addEventListener('click', e => { e.stopPropagation(); enterSite(i); });
-      return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -6] }).setLngLat([(a + c) / 2, d]).addTo(map);
+      return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -5] }).setLngLat([(a + c) / 2, d]).addTo(map);
     });
 
     map.on('click', () => closeFlag());
     map.on('click', 'sites-fill', e => {
+      if (body.classList.contains('is-intro')) return;   // sites not shown yet
       const id = e.features[0].properties.id;
       const i = sites.findIndex(f => f.properties.id === id);
       if (i !== current) enterSite(i);
     });
     map.on('mouseenter', 'sites-fill', () => { map.getCanvas().style.cursor = 'pointer'; });
-    map.on('mouseleave', 'sites-fill', () => { map.getCanvas().style.cursor = ''; });
+    map.on('mouseleave', 'sites-fill', () => { map.getCanvas().style.cursor = ''; hoverSite(-1); });
+    map.on('mousemove', 'sites-fill', e => hoverSite(sites.findIndex(f => f.properties.id === e.features[0].properties.id)));
 
     updateOvalMask();
     lockToOverview();
     setMovable(false);
     body.classList.add('is-ready');
     if (location.hash) openFromHash();
+    else playIntro();
   });
 
   window.addEventListener('resize', lockToOverview);
