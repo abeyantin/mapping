@@ -21,6 +21,40 @@
   const SITE_COLOURS = { 1: '#e83f6f', 2: '#e0a100', 3: '#2a6cff', 4: '#9b5de5', 5: '#e4572e', 6: '#8d6e4c', 7: '#17a398', 8: '#5c9e31' };
   const HOVER_TINT = 0.5;   // strength of the hover tint inside the oval (0 = none, 1 = solid colour)
   const siteColour = f => SITE_COLOURS[f.properties.number] || ACCENT;
+  // Melon's three kinds of link, as arches between flags and in the Melon panel
+  const LINK_COLOURS = { supportive: '#2f9e44', regulating: '#f08c00', harmful: '#e5322d' };
+  const LINK_SIGNS = { supportive: '+', regulating: '~', harmful: '&minus;' };
+  const SHOW_ARCHES = false;  // arches between linked flags (switched off; set to true to bring them back)
+  const ARCH_HEIGHT = 0.9;   // arch height compared with the distance between the two flags
+  const ARCH_MIN = 70;        // lowest an arch can be, in px above the flags
+
+  // Flags: the 7 designs in the flags/ folder (category, file name, label). Used on the map and in the key.
+  const KEY_FLAGS = [
+    ['plant', 'plant.png', 'Plant'], ['insect', 'insect.png', 'Insect'], ['flying-insect', 'flying insect.png', 'Flying insect'],
+    ['bird', 'bird.png', 'Bird'], ['animal', 'animal.png', 'Animal'], ['human', 'human .png', 'Human'],
+    ['environmental', 'environmental .png', 'Environmental']
+  ];
+  const FLAG_FILE = Object.fromEntries(KEY_FLAGS.map(([c, f]) => [c, 'flags/' + encodeURIComponent(f)]));
+  // Which flag each species / habitat note gets
+  const CATEGORY = {
+    birch: 'plant', willowherb: 'plant', knotweed: 'plant', bramble: 'plant',
+    ladybird: 'insect', bumblebee: 'flying-insect',
+    robin: 'bird', heron: 'bird',
+    hedgehog: 'animal', fox: 'animal', frog: 'animal',
+    flytip: 'human', compaction: 'human',
+    water: 'environmental', leaves: 'environmental', rubble: 'environmental'
+  };
+  // Habitat notes and interactions take the flag of the first thing they mention
+  const categoryOf = o => CATEGORY[o.species] || (o.links && CATEGORY[o.links[0]]) || 'environmental';
+  // A flag on a pole: the image is the flag, the pole's foot is the flag's position on the map
+  function keyFlagSvg(cat, size) {
+    const w = 31, h = 44;
+    return `<svg class="flag-svg" viewBox="0 0 ${w} ${h}" width="${(size * w / h).toFixed(1)}" height="${size}" aria-hidden="true">
+      <image href="${FLAG_FILE[cat] || FLAG_FILE.environmental}" x="5" y="2" width="25" height="16.7" preserveAspectRatio="none"/>
+      <rect x="5" y="2" width="25" height="16.7" fill="none" stroke="#1a1a1a" stroke-width="1"/>
+      <line x1="4" y1="1" x2="4" y2="${h}" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round"/>
+    </svg>`;
+  }
 
   const $ = id => document.getElementById(id);
   const body = document.body;
@@ -242,7 +276,7 @@
   //  3. the "Site N" boxes appear one by one, in a random order each time,
   //  4. "Click on a self-build site to enter" pops in.
   // Times in milliseconds: tweak to change the pace.
-  const INTRO = { pause: 300, fog: 2200, sitesEarly: 1350, sites: 1200, tags: 3000, tagGap: 240, promptShift: -400, maxWait: 6000 };   // sitesEarly: sites start fading in this long before the fog has finished; promptShift: prompt fade vs halfway through the boxes   // fog must match .oval-fog's transition in style.css
+  const INTRO = { pause: 300, fog: 2200, sitesEarly: 1350, sites: 1200, tags: 3000, tagGap: 240, promptShift: 0, maxWait: 6000 };   // sitesEarly: sites start fading in this long before the fog has finished; promptShift: prompt fade vs the first box (ms)   // fog must match .oval-fog's transition in style.css
   const SNAP_KEY = 'map-snapshot-v6';   // change the number whenever the start view changes
   const intro = !location.hash;
   let fog = null, loadBtn = null;
@@ -323,8 +357,8 @@
         later(INTRO.tags - (INTRO.pause + INTRO.fog - INTRO.sitesEarly), () => {   // tags: when the boxes start, counted from the button press                      // 3. "Site N" boxes, random order
           const order = tags.map((t, i) => i).sort(() => Math.random() - 0.5);
           order.forEach((i, n) => later(n * INTRO.tagGap, () => tags[i].getElement().classList.add('tag-in')));
-          // the prompt fades in quickly, halfway through the boxes appearing
-          later((order.length - 1) * INTRO.tagGap / 2 + INTRO.promptShift, () => body.classList.add('prompt-show'));
+          // the prompt fades in quickly, together with the first box
+          later(INTRO.promptShift, () => body.classList.add('prompt-show'));
           later(order.length * INTRO.tagGap + 300, () => {   // 4. the prompt pops in
             body.classList.remove('is-intro');
             if (current === -1) setOverviewMovable(true);   // now the map can be spun and nudged
@@ -394,6 +428,7 @@
     hoverSite(-1);
     map.setPaintProperty('sites-line', 'line-opacity', 1);
     $('timeline').classList.add('is-collapsed');   // each site starts with just the bar chart
+    drawArches([]);
     $('site-name').textContent = 'Site ' + p.number;
     $('site-place').textContent = p.name;
     styleSites();
@@ -421,6 +456,7 @@
     body.classList.add('is-overview');
     styleSites();
     tags.forEach(t => t.getElement().classList.add('tag-in'));   // in case the intro was cut short
+    drawArches([]);
     history.replaceState(null, '', location.pathname + location.search);
     updateOvalMask();
     freeCamera();
@@ -470,11 +506,12 @@
         `<div class="bubble-content">` +
           `<p class="bubble-meta"><span class="bubble-when"></span> · ${esc(sp.name.replace(/ \(.*\)/, ''))}</p>` +
           `<p class="bubble-text">${esc(o.text)}</p>` +
+          `<p class="bubble-source">Identified by Melon from a photo · ${esc(fmt(toDay(o.date), { day: 'numeric', month: 'short' }))}${o.time ? ' ' + esc(o.time) : ''}</p>` +
           `<button type="button" class="bubble-speaker" aria-label="Play recording">${SPEAKER}</button>` +
         `</div>` +
       `</div>` +
       `<button type="button" class="flag-pin" aria-label="${esc(sp.name)} observation, ${esc(o.date)}">` +
-        Flags.svg(o.species === 'habitat' || speciesBy[o.species] ? o.species : 'habitat', Math.round(34 * UI)) +
+        keyFlagSvg(categoryOf(o), Math.round(34 * UI)) +
       `</button>`;
     el.querySelector('.bubble').addEventListener('click', e => e.stopPropagation());
     el.querySelector('.bubble-speaker').addEventListener('click', e => { e.stopPropagation(); play(o, el); });
@@ -570,6 +607,8 @@
   document.addEventListener('pointerdown', e => { if (!tlBox.contains(e.target)) tlClose(); });
   let lastWeek = -1;
 
+  let weekly = [];   // Melon's summary of each week (see setupTimeline)
+  let lastShowing = null;
   function setupTimeline(data) {
     if (!data) {
       $('suggest-body').innerHTML = '<p class="muted">No observations recorded for this site yet.</p>';
@@ -592,7 +631,15 @@
     const max = Math.max(1, ...counts);
     $('tl-bars').innerHTML = counts.map(c => `<span style="height:${Math.round(c / max * 100)}%"></span>`).join('');
     $('tl-bars').dataset.start = 'Acquired ' + fmt(startDay, { day: 'numeric', month: 'short', year: 'numeric' });
+    // Melon's reading of every week, for the evidence summary
+    weekly = counts.map((c, w) => {
+      const ws = startDay + w * 7, we = ws + 6;
+      const r = Ecology.analyse(obs.filter(o => { const d = toDay(o.date); return d >= ws && d <= we; }),
+                                obs.filter(o => toDay(o.date) < ws));
+      return { week: w, ws, we: Math.min(we, endDay), flags: r.total, species: r.species, kinds: r.kinds, health: r.health };
+    });
     lastWeek = -1;
+    lastShowing = null;
     render();
   }
 
@@ -616,6 +663,13 @@
         f.el.querySelector('.bubble-when').textContent = timeAgo(age);
       }
     });
+
+    // Arches: the links between the flags that are on the map right now
+    const showing = flags.filter(f => f.shown).map(f => f.o.id).join(',');
+    if (SHOW_ARCHES && showing !== lastShowing) {
+      lastShowing = showing;
+      drawArches(Ecology.analyse(flags.filter(f => f.shown).map(f => f.o), []).links);
+    }
 
     const week = Math.floor((today - startDay) / 7);
     $('tl-date').textContent = fmt(today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -646,7 +700,7 @@
 
   // ---------------------------------------------------------------- weekly suggestions
   const nameOf = k => (speciesBy[k] ? speciesBy[k].name.replace(/ \(.*\)/, '') : Ecology.HABITAT_NAMES[k] || k);
-  const miniFlag = k => speciesBy[k] ? Flags.svg(k, 18) : Flags.svg('habitat', 18);
+  const miniFlag = k => keyFlagSvg(CATEGORY[k] || 'environmental', 18);
 
   function renderSuggestions(week) {
     const ws = startDay + week * 7, we = ws + 6;
@@ -655,40 +709,90 @@
     const r = Ecology.analyse(inWeek, before);
     $('suggest-week').textContent = 'Week ' + (week + 1) + ' · ' + fmtShort(ws) + '–' + fmtShort(Math.min(we, endDay));
 
-    const links = r.links.map(l => `
-      <li class="link link-${l.type === '+' ? 'pos' : 'neg'}" data-a="${l.a}" data-b="${l.b}" tabindex="0">
-        <span class="link-sign" aria-label="${l.type === '+' ? 'Positive' : 'Negative'} link">${l.type === '+' ? '+' : '&minus;'}</span>
-        <span><strong>${esc(nameOf(l.a))} &harr; ${esc(nameOf(l.b))}</strong>
-        <span class="link-note">${esc(l.note)}</span>
-        <span class="link-evidence">${esc(l.evidence)}</span></span>
-      </li>`).join('');
+    const site = sites[current].properties.number;
+
+    // Links, grouped by kind. Each one says why (this is how Melon teaches the self-builders).
+    const KIND_NAMES = { supportive: 'Supportive', regulating: 'Regulating', harmful: 'Harmful' };
+    const linkGroups = Ecology.KINDS.map(k => {
+      const items = r.links.map((l, i) => ({ l, i })).filter(x => x.l.kind === k);
+      if (!items.length) return '';
+      return `<h5 class="link-kind" style="--k:${LINK_COLOURS[k]}">${KIND_NAMES[k]} <span>${items.length}</span></h5>
+        <ul class="links">${items.map(({ l, i }) => `
+        <li class="link" style="--k:${LINK_COLOURS[k]}" data-a="${l.a}" data-b="${l.b}" data-i="${i}" tabindex="0">
+          <span class="link-sign" aria-label="${KIND_NAMES[k]} link">${LINK_SIGNS[k]}</span>
+          <span><strong>${esc(nameOf(l.a))} &harr; ${esc(nameOf(l.b))}</strong>
+          <span class="link-note">${esc(l.note)}</span>
+          <span class="link-evidence">${esc(l.evidence)}</span></span>
+        </li>`).join('')}</ul>`;
+    }).join('');
 
     const firsts = r.firsts.length
       ? `<div class="firsts"><h4>New to this site</h4>${r.firsts.map(k => `<span class="chip">${miniFlag(k)}${esc(nameOf(k))}</span>`).join('')}</div>`
       : '';
 
     $('suggest-body').innerHTML = `
+      <details class="melon-about"><summary>What is Melon?</summary>
+        <p>Melon is Maryhill Living Network's own small AI. It is trained on Scottish species, ecology,
+        local weather and news, and the self-build process, and it runs privately for the community with a
+        tiny footprint compared with large AI models. It reads the photos of your flags, places them on the
+        map, finds the links between them and suggests what to do next.</p>
+      </details>
       ${firsts}
-      <h4>Suggestions</h4>
+      <h4>Interventions</h4>
       <ol class="suggestions">${r.suggestions.map(s => `
-        <li class="sg sg-${s.type === '+' ? 'pos' : 'neg'}" data-key="${sites[current].properties.number}-${week}-${esc(s.title)}">
+        <li class="sg sg-${s.type === '+' ? 'pos' : 'neg'}" data-key="${site}-${week}-${esc(s.title)}">
           <strong>${esc(s.title)}</strong><p>${esc(s.text)}</p>
           <div class="sg-buttons">
-            <button type="button" class="sg-btn" data-act="action">Action</button>
-            <button type="button" class="sg-btn" data-act="challenge">Challenge</button>
+            <button type="button" class="sg-btn" data-act="action" aria-pressed="false">Action</button>
+            <button type="button" class="sg-btn" data-act="challenge" aria-expanded="false">Challenge</button>
           </div>
           <form class="sg-challenge" hidden>
-            <label>Why do you disagree? The ecology model will reply next week.
+            <label>Tell Melon why you won't do this
               <textarea rows="2" required></textarea></label>
-            <button type="submit" class="sg-btn">Send</button>
+            <button type="submit" class="sg-btn">Send to Melon</button>
           </form>
           <p class="sg-status" hidden></p>
         </li>`).join('') || '<li class="muted">Nothing to suggest this week.</li>'}
       </ol>
-      ${links ? `<h4>Links found this week</h4><ul class="links">${links}</ul>` : ''}`;
+      ${linkGroups ? `<h4>Links Melon found this week</h4>${linkGroups}` : ''}
+      <div class="evidence" id="evidence"></div>`;
 
-    // Action / Challenge buttons: they can be pressed but don't do anything yet (prototype).
-    // (Earlier version saved the choice and opened a challenge form; see git history.)
+    // Action: the self-builders carry out the intervention. Challenge: they tell Melon why not.
+    // Remembered in this browser only (prototype); both count towards the evidence summary.
+    $('suggest-body').querySelectorAll('.sg').forEach(li => {
+      const key = 'sg:' + li.dataset.key;
+      const status = li.querySelector('.sg-status');
+      const act = li.querySelector('[data-act="action"]');
+      const chal = li.querySelector('[data-act="challenge"]');
+      const form = li.querySelector('.sg-challenge');
+      const show = state => {
+        act.setAttribute('aria-pressed', String(state === 'action'));
+        act.textContent = state === 'action' ? 'Actioned ✓' : 'Action';
+        chal.classList.toggle('is-on', state === 'challenge');
+        chal.textContent = state === 'challenge' ? 'Challenged' : 'Challenge';
+        status.hidden = !state;
+        status.innerHTML = state === 'action' ? 'Logged as actioned. This counts towards the site’s evidence for the council.'
+          : state === 'challenge' ? 'Challenge sent. <em>Melon: “Thanks for explaining. I’ll take that into account in next week’s suggestions.”</em>' : '';
+      };
+      let state = null;
+      try { state = localStorage.getItem(key); } catch (e) {}
+      show(state);
+      const save = v => { state = v; try { v ? localStorage.setItem(key, v) : localStorage.removeItem(key); } catch (e) {} show(v); renderEvidence(week); };
+      act.addEventListener('click', () => { form.hidden = true; save(state === 'action' ? null : 'action'); });
+      chal.addEventListener('click', () => {
+        if (state === 'challenge') { save(null); return; }
+        form.hidden = !form.hidden;
+        chal.setAttribute('aria-expanded', String(!form.hidden));
+        if (!form.hidden) form.querySelector('textarea').focus();
+      });
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        try { localStorage.setItem(key + ':why', form.querySelector('textarea').value); } catch (e2) {}
+        form.hidden = true;
+        save('challenge');
+      });
+    });
+    renderEvidence(week);
 
     // Hovering a link lights up the flags it is based on
     $('suggest-body').querySelectorAll('.link').forEach(li => {
@@ -698,11 +802,104 @@
         f.el.classList.toggle('is-lit', v && (t.includes(li.dataset.a) || t.includes(li.dataset.b)));
         f.el.classList.toggle('is-dim', v && !(t.includes(li.dataset.a) || t.includes(li.dataset.b)));
       });
-      li.addEventListener('mouseenter', () => on(true));
-      li.addEventListener('mouseleave', () => on(false));
-      li.addEventListener('focus', () => on(true));
-      li.addEventListener('blur', () => on(false));
+      const arch = v => hoverArch(li.dataset.a + '|' + li.dataset.b, v);
+      li.addEventListener('mouseenter', () => { on(true); arch(true); });
+      li.addEventListener('mouseleave', () => { on(false); arch(false); });
+      li.addEventListener('focus', () => { on(true); arch(true); });
+      li.addEventListener('blur', () => { on(false); arch(false); });
     });
+  }
+
+  // ---------------------------------------------------------------- evidence for the council
+  // How the site has changed since it was acquired, up to the week on the timeline.
+  // This is what the self-builders show Glasgow City Council.
+  function countDecisions(site, upToWeek) {
+    let actioned = 0, challenged = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        const m = k && k.match(/^sg:(\d+)-(\d+)-[^:]*$/);
+        if (!m || Number(m[1]) !== site || Number(m[2]) > upToWeek) continue;
+        const v = localStorage.getItem(k);
+        if (v === 'action') actioned++; else if (v === 'challenge') challenged++;
+      }
+    } catch (e) {}
+    return { actioned, challenged };
+  }
+  function renderEvidence(week) {
+    const box = $('evidence');
+    if (!box || !weekly.length) return;
+    const site = sites[current].properties.number;
+    const upTo = weekly.slice(0, week + 1);
+    const allSpecies = new Set(upTo.flatMap(w => w.species));
+    const sum = k => upTo.reduce((n, w) => n + w.kinds[k], 0);
+    const flagsTotal = upTo.reduce((n, w) => n + w.flags, 0);
+    const dec = countDecisions(site, week);
+    const max = Math.max(1, ...upTo.map(w => w.species.length));
+    box.innerHTML = `
+      <h4>Evidence for the council</h4>
+      <p>Since ${esc(fmt(startDay, { day: 'numeric', month: 'short', year: 'numeric' }))}:</p>
+      <ul class="evidence-stats">
+        <li><b>${allSpecies.size}</b> species recorded</li>
+        <li><b>${flagsTotal}</b> flags mapped</li>
+        <li><b style="color:${LINK_COLOURS.supportive}">${sum('supportive')}</b> supportive, <b style="color:${LINK_COLOURS.regulating}">${sum('regulating')}</b> regulating, <b style="color:${LINK_COLOURS.harmful}">${sum('harmful')}</b> harmful links</li>
+        <li><b>${dec.actioned}</b> interventions actioned, <b>${dec.challenged}</b> challenged</li>
+      </ul>
+      <p class="evidence-label">Species each week</p>
+      <div class="evidence-bars" aria-hidden="true">${upTo.map(w => `<span style="height:${Math.round(w.species.length / max * 100)}%"></span>`).join('')}</div>
+      <button type="button" class="sg-btn" id="evidence-csv">Download evidence (CSV)</button>`;
+    $('evidence-csv').addEventListener('click', () => {
+      const rows = [['week', 'from', 'to', 'flags', 'species', 'species_list', 'supportive_links', 'regulating_links', 'harmful_links', 'health', 'actioned', 'challenged']];
+      upTo.forEach(w => {
+        const d = countDecisions(site, w.week), prev = w.week ? countDecisions(site, w.week - 1) : { actioned: 0, challenged: 0 };
+        rows.push([w.week + 1, fromDay(w.ws).toISOString().slice(0, 10), fromDay(w.we).toISOString().slice(0, 10), w.flags,
+          w.species.length, w.species.map(nameOf).join('; '), w.kinds.supportive, w.kinds.regulating, w.kinds.harmful, w.health,
+          d.actioned - prev.actioned, d.challenged - prev.challenged]);
+      });
+      const csv = rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'site-' + site + '-biodiversity-evidence.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+  }
+
+  // ---------------------------------------------------------------- link arches
+  // Each link Melon finds is drawn as an arch from the top of one flag to the top of the other,
+  // rising up above the map, coloured by kind. Redrawn whenever the map moves.
+  const archSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  archSvg.setAttribute('class', 'arch-layer');
+  archSvg.setAttribute('aria-hidden', 'true');
+  map.getCanvas().after(archSvg);
+  let arches = [];   // { from, to, kind, i }
+  const FLAG_TOP = 30;   // px from a flag's foot to the top of its pole
+  function drawArches(links) {
+    if (!SHOW_ARCHES) links = [];
+    arches = (links || []).map((l, i) => l.arch && { from: l.arch.from, to: l.arch.to, kind: l.kind, i: l.a + '|' + l.b }).filter(Boolean);
+    archSvg.innerHTML = arches.map(a =>
+      `<path class="arch-casing" data-i="${a.i}"/><path class="arch arch-${a.kind}" data-i="${a.i}" style="stroke:${LINK_COLOURS[a.kind]}"/>`).join('');
+    placeArches();
+  }
+  function placeArches() {
+    if (!arches.length) return;
+    const h = FLAG_TOP * UI;
+    arches.forEach(a => {
+      let p = map.project(a.from), q = map.project(a.to);
+      if (q.x < p.x) [p, q] = [q, p];                        // draw left to right
+      const x1 = p.x + 3, y1 = p.y - h, x2 = q.x + 3, y2 = q.y - h;
+      const d = Math.hypot(x2 - x1, y2 - y1);
+      const rise = Math.max(ARCH_MIN * UI, d * ARCH_HEIGHT);       // how high the arch goes above the flags
+      const spread = Math.max(ARCH_MIN * UI * 0.45, d * 0.25);     // keeps the arch round even when the flags are close
+      const top = Math.min(y1, y2) - rise;
+      const f = n => n.toFixed(1);
+      const path = `M${f(x1)} ${f(y1)} C${f(x1 - spread)} ${f(top)} ${f(x2 + spread)} ${f(top)} ${f(x2)} ${f(y2)}`;
+      archSvg.querySelectorAll(`[data-i="${a.i}"]`).forEach(el => el.setAttribute('d', path));
+    });
+  }
+  map.on('render', placeArches);
+  function hoverArch(i, on) {
+    archSvg.querySelectorAll(`[data-i="${i}"]`).forEach(el => el.classList.toggle('is-hover', on));
   }
 
   function toggle(btn, box) {
@@ -716,7 +913,7 @@
   toggle($('suggest-toggle'), $('suggest'));
   toggle($('key-toggle'), $('key'));
 
-  // Drag the Intelligent Insights panel around by its title bar. A short click still opens/closes it.
+  // Drag the Melon panel around by its title bar. A short click still opens/closes it.
   // Its position is remembered in this browser.
   (function makeDraggable(box, handle) {
     const KEY = 'insights-pos';
@@ -763,8 +960,7 @@
 
   // ---------------------------------------------------------------- key
   function buildKey() {
-    const flagRows = species.map(s =>
-      `<li>${Flags.svg(s.key, 26)}<span>${esc(s.name)}${s.latin ? `<em>${esc(s.latin)}</em>` : ''}</span></li>`).join('');
+    const flagRows = KEY_FLAGS.map(([cat, , label]) => `<li>${keyFlagSvg(cat, 26)}<span>${esc(label)}</span></li>`).join('');
     $('key-body').innerHTML = `
       <h4>Flags</h4><ul class="key-flags">${flagRows}</ul>`;
   }

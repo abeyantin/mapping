@@ -1,33 +1,51 @@
-// Ecology model (prototype stand-in).
+// Melon (prototype stand-in).
 //
-// In the real project this is Maryhill Living Network's small language model, trained on
-// Scottish native species ecology. For the prototype, a small hand-written knowledge base
-// does the same job: it reads one week of flag observations, finds positive and negative
-// links between them, and writes suggestions for the self-builders.
+// In the project, Melon is Maryhill Living Network's own small, community-owned AI language
+// model, trained on Scottish species, the natural sciences, local weather and news, the
+// self-build process and local knowledge. For the prototype, a small hand-written knowledge
+// base does the same job: it reads one week of flag observations, finds links between them
+// (supportive, regulating or harmful) and suggests interventions for the self-builders.
 //
 // To change what it "knows", edit LINKS and RULES below.
 
 window.Ecology = (function () {
-  // Known relationships between species/habitats. type '+' helps biodiversity, '-' harms it.
+  // Known relationships between species/habitats, in three kinds:
+  //   supportive  one helps the other to thrive
+  //   regulating  one keeps the other in check (predators, grazers, pest control): part of a
+  //               healthy balance, not a problem in itself
+  //   harmful     one damages the other or the habitat
+  // The note is what Melon teaches the self-builders about the link.
   const LINKS = [
-    { a: 'bumblebee', b: 'willowherb', type: '+', note: 'Rosebay willowherb is a major late-summer nectar source for bumblebees.' },
-    { a: 'bumblebee', b: 'bramble',    type: '+', note: 'Bramble flowers feed bumblebees, and the thicket shelters their nests.' },
-    { a: 'ladybird',  b: 'birch',      type: '+', note: 'Ladybirds keep aphids on young birch in check.' },
-    { a: 'hedgehog',  b: 'bramble',    type: '+', note: 'Bramble thickets give hedgehogs safe cover to nest and hibernate.' },
-    { a: 'robin',     b: 'bramble',    type: '+', note: 'Robins nest low in bramble and eat its berries in autumn.' },
-    { a: 'frog',      b: 'water',      type: '+', note: 'Standing water gives frogs somewhere to breed.' },
-    { a: 'hedgehog',  b: 'leaves',     type: '+', note: 'Leaf litter is where hedgehogs find beetles and build winter nests.' },
-    { a: 'robin',     b: 'rubble',     type: '+', note: 'Invertebrates under rubble are food for robins.' },
-    { a: 'knotweed',  b: 'willowherb', type: '-', note: 'Japanese knotweed shades out native plants like willowherb.' },
-    { a: 'knotweed',  b: 'frog',       type: '-', note: 'Dense knotweed dries and shades the damp ground frogs depend on.' },
-    { a: 'knotweed',  b: 'birch',      type: '-', note: 'Knotweed competes with young native trees for light.' },
-    { a: 'fox',       b: 'hedgehog',   type: '-', note: 'Foxes can disturb or prey on hedgehogs.' },
-    { a: 'heron',     b: 'frog',       type: '-', note: 'Herons hunt frogs at open water edges.' },
-    { a: 'flytip',    b: 'frog',       type: '-', note: 'Oily run-off from dumped tyres can pollute the water frogs use.' },
-    { a: 'compaction', b: 'birch',     type: '-', note: 'Compacted soil stops young tree roots establishing.' }
+    { a: 'bumblebee', b: 'willowherb', kind: 'supportive', note: 'Rosebay willowherb is a major late-summer nectar source for bumblebees, and the bees pollinate it in return.' },
+    { a: 'bumblebee', b: 'bramble',    kind: 'supportive', note: 'Bramble flowers feed bumblebees, and the thicket shelters their nests.' },
+    { a: 'hedgehog',  b: 'bramble',    kind: 'supportive', note: 'Bramble thickets give hedgehogs safe cover to nest and hibernate.' },
+    { a: 'robin',     b: 'bramble',    kind: 'supportive', note: 'Robins nest low in bramble and eat its berries in autumn, spreading the seeds.' },
+    { a: 'frog',      b: 'water',      kind: 'supportive', note: 'Standing water gives frogs somewhere to breed.' },
+    { a: 'hedgehog',  b: 'leaves',     kind: 'supportive', note: 'Leaf litter is where hedgehogs find beetles and build winter nests.' },
+    { a: 'robin',     b: 'rubble',     kind: 'supportive', note: 'Invertebrates living under rubble are food for robins.' },
+    { a: 'robin',     b: 'birch',      kind: 'supportive', note: 'Young birch gives robins song posts and caterpillars to feed their chicks.' },
+    { a: 'robin',     b: 'leaves',     kind: 'supportive', note: 'Robins turn over leaf litter for worms and beetles, especially in winter.' },
+    { a: 'birch',     b: 'leaves',     kind: 'supportive', note: 'Birch leaves rot down quickly, feeding the soil and the creatures living in it.' },
+    { a: 'bramble',   b: 'birch',      kind: 'supportive', note: 'Bramble acts as a nurse plant: its thorns protect young birch from being trampled or browsed.' },
+    { a: 'frog',      b: 'leaves',     kind: 'supportive', note: 'Frogs spend the winter tucked under damp leaf litter and logs.' },
+    { a: 'ladybird',  b: 'leaves',     kind: 'supportive', note: 'Ladybirds overwinter in clusters in leaf litter and dead plant stems.' },
+    { a: 'fox',       b: 'bramble',    kind: 'supportive', note: 'Foxes use bramble thickets as cover and eat the blackberries, spreading the seeds.' },
+    { a: 'ladybird',  b: 'birch',      kind: 'regulating', note: 'Ladybirds eat the aphids on young birch, keeping them in check without any spraying.' },
+    { a: 'fox',       b: 'hedgehog',   kind: 'regulating', note: 'Foxes hunt and disturb hedgehogs. Some predation is natural, but hedgehogs need cover to escape.' },
+    { a: 'heron',     b: 'frog',       kind: 'regulating', note: 'Herons hunt frogs at open water edges, a sign there is enough prey to support a predator.' },
+    { a: 'fox',       b: 'robin',      kind: 'regulating', note: 'Foxes take ground-feeding birds like robins now and then, part of a working food web.' },
+    { a: 'robin',     b: 'ladybird',   kind: 'regulating', note: 'Robins eat small insects, ladybirds included, keeping numbers in balance.' },
+    { a: 'knotweed',  b: 'willowherb', kind: 'harmful',    note: 'Japanese knotweed (invasive) shades out native plants like willowherb.' },
+    { a: 'knotweed',  b: 'frog',       kind: 'harmful',    note: 'Dense knotweed dries and shades the damp ground frogs depend on.' },
+    { a: 'knotweed',  b: 'birch',      kind: 'harmful',    note: 'Knotweed competes with young native trees for light.' },
+    { a: 'flytip',    b: 'frog',       kind: 'harmful',    note: 'Oily run-off from dumped tyres can pollute the water frogs use.' },
+    { a: 'compaction', b: 'birch',     kind: 'harmful',    note: 'Compacted soil stops young tree roots establishing.' },
+    { a: 'knotweed',  b: 'water',      kind: 'harmful',    note: 'Knotweed spreads along wet ground and watercourses, as fragments wash downstream.' },
+    { a: 'flytip',    b: 'hedgehog',   kind: 'harmful',    note: 'Hedgehogs get tangled in netting and trapped in dumped rubbish.' }
   ];
+  const KINDS = ['harmful', 'regulating', 'supportive'];   // order they are listed in
 
-  const NEAR_M = 30; // two flags this close count as "found together"
+  const NEAR_M = 40; // two flags this close count as "found together"
 
   const HABITAT_NAMES = { water: 'Standing water', compaction: 'Compacted soil', rubble: 'Rubble pile', flytip: 'Fly-tipping', leaves: 'Leaf litter' };
 
@@ -81,11 +99,12 @@ window.Ecology = (function () {
   // obsWeek: observations in the week. obsBefore: everything before the week.
   function analyse(obsWeek, obsBefore) {
     // Tags present this week: species keys, habitat tags and species named in interactions
-    const where = {}, points = {};
+    const where = {}, points = {}, ids = {};
     obsWeek.forEach(o => {
       const tags = o.species === 'habitat' ? o.links : o.species === 'interaction' ? o.links : [o.species];
       tags.forEach(t => {
         (points[t] = points[t] || []).push(o.lngLat);
+        (ids[t] = ids[t] || []).push(o.id);
         if (!where[t]) where[t] = whereFromText(o.text);
       });
     });
@@ -96,11 +115,17 @@ window.Ecology = (function () {
     LINKS.forEach(L => {
       if (!has(L.a) || !has(L.b)) return;
       const direct = obsWeek.some(o => o.species === 'interaction' && o.links.includes(L.a) && o.links.includes(L.b));
-      let close = false;
-      if (!direct) points[L.a].forEach(p => points[L.b].forEach(q => { if (metres(p, q) < NEAR_M) close = true; }));
-      if (direct || close) found.push({ ...L, evidence: direct ? 'Observed directly' : 'Flagged within ' + NEAR_M + ' m' });
+      // the closest pair of flags (in different places) is where the arch is drawn
+      let best = null, close = false;
+      points[L.a].forEach((p, i) => points[L.b].forEach((q, j) => {
+        const d = metres(p, q);
+        if (d < NEAR_M) close = true;
+        if (d > 0.5 && (!best || d < best.d)) best = { d, from: p, to: q, ids: [ids[L.a][i], ids[L.b][j]] };
+      }));
+      if (direct || close) found.push({ ...L, type: L.kind === 'harmful' ? '-' : '+',
+        evidence: direct ? 'Observed directly' : 'Flagged within ' + NEAR_M + ' m', arch: best });
     });
-    found.sort((x, y) => (x.type === y.type ? 0 : x.type === '-' ? -1 : 1));
+    found.sort((x, y) => KINDS.indexOf(x.kind) - KINDS.indexOf(y.kind));
 
     const month = obsWeek.length ? new Date(obsWeek[0].date).getMonth() + 1 : new Date().getMonth() + 1;
     const ctx = { has, where: t => where[t] || 'on site', total: obsWeek.length, month };
@@ -116,13 +141,15 @@ window.Ecology = (function () {
     const firsts = [...new Set(obsWeek.map(o => o.species))].filter(k => k !== 'interaction' && k !== 'habitat' && !seenBefore.has(k));
 
     const speciesCount = new Set(obsWeek.filter(o => o.species !== 'interaction' && o.species !== 'habitat').map(o => o.species)).size;
-    const plus = found.filter(l => l.type === '+').length;
-    const minus = found.length - plus;
-    // A simple 0–100 "health" reading: variety of species plus the balance of links
-    const health = Math.max(0, Math.min(100, Math.round(speciesCount * 9 + plus * 8 - minus * 12 + 20)));
+    const count = k => found.filter(l => l.kind === k).length;
+    const kinds = { supportive: count('supportive'), regulating: count('regulating'), harmful: count('harmful') };
+    // A simple 0–100 "health" reading: variety of species, supportive and regulating links
+    // (a working food web) minus harmful ones
+    const health = Math.max(0, Math.min(100, Math.round(speciesCount * 9 + kinds.supportive * 8 + kinds.regulating * 4 - kinds.harmful * 12 + 20)));
 
-    return { total: obsWeek.length, speciesCount, links: found, suggestions, firsts, health };
+    const species = [...new Set(obsWeek.filter(o => o.species !== 'interaction' && o.species !== 'habitat').map(o => o.species))];
+    return { total: obsWeek.length, speciesCount, species, links: found, kinds, suggestions, firsts, health };
   }
 
-  return { analyse, HABITAT_NAMES };
+  return { analyse, HABITAT_NAMES, KINDS };
 })();

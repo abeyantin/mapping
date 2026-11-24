@@ -309,11 +309,24 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .sg-challenge .sg-btn { justify-self: start; }
 .sg .sg-status { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .links { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.link { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 8px; border-radius: 0; background: var(--bg); cursor: default; outline: none; }
-.link:hover, .link:focus-visible { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.link { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 8px; border-radius: 0; background: var(--bg); cursor: default; outline: none; border-left: 3px solid var(--k, var(--ink)); }
+.link:hover, .link:focus-visible { box-shadow: inset 0 0 0 1.5px var(--k, var(--ink)); }
 .link strong { display: block; font-size: 13px; }
-.link-sign { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; background: #2f9e44; }
-.link-neg .link-sign { background: #e5484d; }
+.link-sign { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; background: var(--k, #2f9e44); }
+/* Melon panel: link kinds, "What is Melon?", evidence */
+.link-kind { margin: 12px 0 6px; font-size: 12px; font-weight: 700; color: var(--k); display: flex; align-items: center; gap: 6px; }
+.link-kind::before { content: ""; width: 16px; height: 3px; background: var(--k); }
+.link-kind span { color: var(--muted); font-weight: 400; }
+.melon-about { margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
+.melon-about summary { cursor: pointer; color: var(--ink); }
+.melon-about p { margin: 6px 0 0; line-height: 1.5; }
+.evidence { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
+.evidence p { margin: 4px 0; }
+.evidence-stats { margin: 4px 0 8px; padding-left: 16px; line-height: 1.6; }
+.evidence-label { color: var(--muted); }
+.evidence-bars { display: flex; align-items: flex-end; gap: 1px; height: 36px; margin: 4px 0 10px; }
+.evidence-bars span { flex: 1; min-height: 2px; background: #2f9e44; opacity: .7; }
+.bubble-source { margin: 6px 0 0; font-size: 9px; color: var(--muted); font-style: italic; }
 .link-note { display: block; font-size: 13px; line-height: 1.45; margin-top: 2px; }
 .link-evidence { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; background: var(--bg); border-radius: 0; padding: 3px 10px 3px 6px; margin: 0 6px 6px 0; }
@@ -336,6 +349,16 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .key li { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .key li em { display: block; font-size: 11px; color: var(--muted); }
 .key-flags .flag-svg { flex: none; }
+.key-flag-img { flex: none; width: 36px; height: 24px; object-fit: contain; }
+/* Link arches between flags (js/app.js, "link arches") */
+.arch-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.arch-layer path { fill: none; stroke-linecap: round; }
+.arch-layer .arch { stroke-width: 3.5; opacity: .9; transition: stroke-width .15s; }
+.arch-layer .arch-regulating { stroke-dasharray: 6 5; }
+.arch-layer .arch-casing { stroke: #ffffff; stroke-width: 7; opacity: .75; }
+.arch-layer .is-hover.arch { stroke-width: 5; opacity: 1; }
+.arch-layer .is-hover.arch-casing { stroke-width: 8; }
+.is-overview .arch-layer { display: none; }
 .key-note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 10px 0 0; }
 .key-site, .key-building { width: 16px; height: 16px; flex: none; border-radius: 0; background: var(--accent); }
 .key-building { background: #e4e2dd; border: 1px solid #b9b6ae; }
