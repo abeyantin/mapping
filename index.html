@@ -20,7 +20,7 @@
       <button type="button" class="melon-btn" id="melon-btn" aria-controls="suggest" aria-expanded="false" title="Open Melon">
         <img src="images/melon-logo-blue.png" alt="Melon">
       </button>
-      <a aria-disabled="true" class="is-disabled">About</a>   <!-- About is switched off for now -->
+      <a href="about.html" id="about-btn" aria-controls="about-page">About</a>
     </nav>
   </header>
 
@@ -36,6 +36,29 @@
     <!-- Enter page: a pattern made from the flag sheet (Flags/printing.jpg) over the blurred map -->
     <canvas class="login-pattern" id="login-pattern" aria-hidden="true"></canvas>
     <button type="button" class="back-btn" id="back-btn">&larr; Back to the map</button>
+
+    <!-- ===== About page (About in the banner) ===== -->
+    <section class="melon-page about-page" id="about-page" aria-label="About Maryhill Living Network" hidden>
+      <button type="button" class="melon-page-close" id="about-page-close" aria-label="Close the About page">&times;</button>
+      <div class="melon-page-card">
+        <h1>About</h1>
+        <div class="m1-cols">
+        <div class="m1-col">
+          <p>Maryhill Living Network (MLN) is a community group and housing co-operative whose goal is to empower local residents through guiding the process of retrofitting and developing new homes from an ecocentric perspective, to support the progression and maintenance of a biodiverse ecosystem of health in the local community.</p>
+          <p>MLN self-build is a government funded initiative, in which derelict land is acquired from the local council and members of the community build their own homes on the land, supported by Maryhill Living Network volunteers and architects. Once the land is acquired by Maryhill Living Network, it&rsquo;s held in a community land trust, meaning the homes stay affordable and within the community, for the long-term.</p>
+          <p>The construction of the homes follows the &lsquo;Segal construction&rsquo; method, which dictates a timber-frame, standardised materials and basic tools. The Segal method is designed to be simple enough for ordinary people to build their own homes &ndash; even without building experience.</p>
+          <p>The self-build scheme is open to applicants who live in social housing or are trying to access social housing. Throughout the self-build process, each household is required to commit 30-hours of labour per week, to build their homes together, over a period of roughly 2-years.</p>
+        </div>
+        <div class="m1-col">
+          <p>Throughout the process of building their own homes, the community members must evidence to the local council that they are directly enhancing biodiversity on their site and improving ecological health. The necessity to enhance biodiversity and ecological health is a condition set by Glasgow City Council, that must be met, for further self-build projects to be approved and to ensure that they meet their sustainable development goals.</p>
+          <p>If derelict land sites have been vacant for a long time, they could be home to lots of biodiverse life, due to being undisturbed by anthropogenic activity. On the other hand, if the land is derelict and vacant due to structures having been demolished, or the land is a post-industrial site, then the ecology of the area could be severely damaged, requiring human intervention, to nurse the ecology back to life, so it can support a biodiverse ecosystem of health.</p>
+          <p>Whilst the members of the community who are part of the self-build group care deeply about nature and understand the importance of biodiverse health, they aren&rsquo;t necessarily equipped with the knowledge required to nurse an ecology back to life.</p>
+        </div>
+        </div>
+        <p class="about-statement">Mapping ecologies is a suite of tools and services that allows members of the community who are involved in MLN self-build, to map the ecology of their hyper-local environment.</p>
+        <p class="about-credits">Data and credits: site outlines drawn by the author. Maryhill ward boundary: Office for National Statistics, Open Government Licence v3.0; contains OS data &copy; Crown copyright and database right 2024. Base map &copy; OpenStreetMap contributors, &copy; OpenFreeMap, &copy; OpenMapTiles.</p>
+      </div>
+    </section>
 
     <!-- ===== Melon page (from the Melon button on the start page) ===== -->
     <section class="melon-page" id="melon-page" aria-label="Melon, the community AI" hidden>

@@ -390,7 +390,7 @@
   // The flag sheet (images/flag-pattern.jpg, 5 × 5 flags) is cut into its flags and laid out
   // in a repeating grid underneath the see-through, blurred map. Flags near the mouse slide away from it and
   // tilt a little, then ease back. Only runs while the Enter page is showing.
-  const PATTERN = { cols: 5, rows: 5, tileW: 56, reach: 150, push: 39.1, tilt: 0.4025, ease: 0.12 };   // tileW: width of one flag on screen
+  const PATTERN = { cols: 5, rows: 5, tileW: 56, reach: 200, push: 64, tilt: 0.7, ease: 0.12 };   // tileW: width of one flag on screen
   (function loginPattern(canvas) {
     const img = new Image();
     img.src = 'images/flag-pattern.jpg';
@@ -768,17 +768,30 @@
   // On the start page the Melon button opens a page about Melon over a blurred map (no oval),
   // and so does "What is Melon?" in a site's Melon panel. "Back to the map" (or Esc) closes it
   // and goes back to wherever the user was.
-  function showMelonPage(on) {
+  // Full pages over the blurred map: M1 (Melon) and About. Only one at a time.
+  let openPage = 'melon-page';
+  function showMelonPage(on, page = 'melon-page') {
+    if (on && body.classList.contains('is-melon') && openPage !== page) showMelonPage(false);   // swap pages
+    const el = $(on ? page : openPage);
+    if (on) openPage = page;
     body.classList.toggle('is-melon', on);
-    if (on) $('melon-page').hidden = false;
-    else setTimeout(() => { if (!body.classList.contains('is-melon')) $('melon-page').hidden = true; }, 450);
-    $('melon-btn').setAttribute('aria-expanded', String(on));
-    if (current === -1) setOverviewMovable(!on);   // (from a site, the map stays as it was)
+    body.classList.toggle('is-about', on && page === 'about-page');
+    if (on) el.hidden = false;
+    else setTimeout(() => { if (!el.classList.contains('is-in')) el.hidden = true; }, 450);
+    $('melon-btn').setAttribute('aria-expanded', String(on && page === 'melon-page'));
+    if (current === -1) { if (!body.classList.contains('is-intro')) setOverviewMovable(!on); }   // (from a site, the map stays as it was)
     else if (on) showMelon(false);               // close the small Melon panel behind it
     hoverSite(-1);
-    if (on) { $('melon-page').scrollTop = 0; requestAnimationFrame(() => $('melon-page').classList.add('is-in')); }
-    else $('melon-page').classList.remove('is-in');
+    if (on) { el.scrollTop = 0; requestAnimationFrame(() => el.classList.add('is-in')); }
+    else el.classList.remove('is-in');
   }
+  // About (banner): opens the About page the same way
+  $('about-btn').addEventListener('click', e => {
+    e.preventDefault();
+    const open = body.classList.contains('is-melon') && openPage === 'about-page';
+    showMelonPage(!open, 'about-page');
+  });
+  $('about-page-close').addEventListener('click', () => showMelonPage(false));
   // "Mapping Ecologies" and "Map" in the banner: already on this page, so don't reload.
   // Inside a site they act like "Back to the map"; on the start page they do nothing.
   // "home" (bottom left): back to the load screen
