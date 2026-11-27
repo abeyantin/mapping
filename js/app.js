@@ -16,10 +16,12 @@
   const ACCENT = css.getPropertyValue('--accent').trim() || '#2a6cff';
   const INK = css.getPropertyValue('--ink').trim() || '#161616';
   const UI = parseFloat(css.getPropertyValue('--ui')) || 1;   // size of buttons/boxes/text (set in style.css)
+  let placeDateCircle = () => {};   // set up with the date circle (further down)
+  const resetPositions = [];        // put dragged panels back (Options → "Put panels back in place")
   // Each site's colour (by site number), picked at random; site 3 kept the original blue.
   // Used for the site's fill and outline, its "Site N" box, and the hover tint in the oval.
   const SITE_COLOURS = { 1: '#e83f6f', 2: '#e0a100', 3: '#2a6cff', 4: '#9b5de5', 5: '#e4572e', 6: '#8d6e4c', 7: '#17a398', 8: '#5c9e31' };
-  const HOVER_TINT = 0.5;   // strength of the hover tint inside the oval (0 = none, 1 = solid colour)
+  const HOVER_TINT = 0.425;   // (was 0.5, lowered 7.5%) strength of the hover tint inside the oval (0 = none, 1 = solid colour)
   const siteColour = f => SITE_COLOURS[f.properties.number] || ACCENT;
   // Melon's three kinds of link, as arches between flags and in the Melon panel
   const LINK_COLOURS = { supportive: '#2f9e44', regulating: '#f08c00', harmful: '#e5322d' };
@@ -34,6 +36,7 @@
     ['bird', 'bird.png', 'Bird'], ['animal', 'animal.png', 'Animal'], ['human', 'human .png', 'Human'],
     ['environmental', 'environmental .png', 'Environmental']
   ];
+  const FLAG_LABEL = Object.fromEntries(KEY_FLAGS.map(([c, , l]) => [c, l]));
   const FLAG_FILE = Object.fromEntries(KEY_FLAGS.map(([c, f]) => [c, 'flags/' + encodeURIComponent(f)]));
   // Which flag each species / habitat note gets
   const CATEGORY = {
@@ -45,7 +48,7 @@
     water: 'environmental', leaves: 'environmental', rubble: 'environmental'
   };
   // Habitat notes and interactions take the flag of the first thing they mention
-  const categoryOf = o => CATEGORY[o.species] || (o.links && CATEGORY[o.links[0]]) || 'environmental';
+  const categoryOf = o => o.flag || CATEGORY[o.species] || (o.links && CATEGORY[o.links[0]]) || 'environmental';
   // A flag on a pole: the image is the flag, the pole's foot is the flag's position on the map
   function keyFlagSvg(cat, size) {
     const w = 31, h = 44;
@@ -70,21 +73,20 @@
   const fmtShort = d => fmt(d, { day: 'numeric', month: 'short' });
 
   // ---------------------------------------------------------------- map
-  // Basemap: standard OpenStreetMap tiles, turned grey (same look as the original map).
-  // 3D: buildings are raised from OpenFreeMap's building heights. Tweak BUILDING_3D to restyle.
+  // Basemap: OpenStreetMap data from OpenFreeMap, drawn with our own textures (js/textures.js):
+  // each kind of place (parks, water, buildings, roads...) gets a shape from the flag key.
+  // 3D: buildings are raised from OpenFreeMap's building heights and textured with a cross-hatch.
   const PITCH_OVERVIEW = 40, PITCH_SITE = 50;   // camera tilt in degrees (0 = flat, 60 = max)
   const BUILDING_3D = { colour: '#e4e2dd', opacity: 0.92 };
 
   const style = {
     version: 8,
     sources: {
-      osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19 },
-      omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }
+      omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet',
+             attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>' }
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#f4f2ee' } },
-      { id: 'osm', type: 'raster', source: 'osm',
-        paint: { 'raster-saturation': -1, 'raster-contrast': -0.1, 'raster-brightness-min': 0.06 } }
+      { id: 'bg', type: 'background', paint: { 'background-color': '#f4f2ee' } }
     ]
   };
 
@@ -258,7 +260,10 @@
     const g = shape + 'transparent 99.4%, #000 100%)';
     veil.style.webkitMaskImage = g;
     veil.style.maskImage = g;
-    if (loadBtn) { loadBtn.style.left = (ring.left - box.left + ring.width / 2) / UI + 'px'; loadBtn.style.top = (ring.top - box.top + ring.height / 2) / UI + 'px'; }   // / UI: the button is scaled
+    // "Site information" starts level with the top of the oval (/ UI: the site bar is scaled)
+    document.querySelector('.site-bar').style.top = ((ring.top - box.top) / UI).toFixed(1) + 'px';
+    if (body.classList.contains('is-site')) requestAnimationFrame(() => placeDateCircle());
+    for (const el of [loadBtn, login]) if (el) { el.style.left = (ring.left - box.left + ring.width / 2) / UI + 'px'; el.style.top = (ring.top - box.top + ring.height / 2) / UI + 'px'; }   // / UI: the button is scaled
     const gi = shape + '#000 99.4%, transparent 100%)';   // inside the oval only
     tint.style.webkitMaskImage = gi; tint.style.maskImage = gi;
     if (fog) { fog.style.webkitMaskImage = gi; fog.style.maskImage = gi; }
@@ -276,10 +281,16 @@
   //  3. the "Site N" boxes appear one by one, in a random order each time,
   //  4. "Click on a self-build site to enter" pops in.
   // Times in milliseconds: tweak to change the pace.
-  const INTRO = { pause: 300, fog: 2200, sitesEarly: 1350, sites: 1200, tags: 3000, tagGap: 240, promptShift: 0, maxWait: 6000 };   // sitesEarly: sites start fading in this long before the fog has finished; promptShift: prompt fade vs the first box (ms)   // fog must match .oval-fog's transition in style.css
-  const SNAP_KEY = 'map-snapshot-v6';   // change the number whenever the start view changes
+  const INTRO = { pause: 300, fog: 2200, sitesEarly: 1350, sites: 1200, maxWait: 6000 };   // sitesEarly: sites start fading in this long before the fog has finished; sites: how long the sites, their labels and the prompt take to fade in (ms)   // fog must match .oval-fog's transition in style.css
+  const SNAP_KEY = 'map-snapshot-v17';   // change the number whenever the start view changes
   const intro = !location.hash;
-  let fog = null, loadBtn = null;
+  let fog = null, loadBtn = null, login = null;
+  // Login choices (see makeLogin)
+  const ROLES = [
+    ['self-builder', "I am part of a Maryhill Living Network self-build scheme"],
+    ['council', 'I work for the council'],
+    ['explorer', "I'd like to explore the map"]
+  ];
   function makeFog() {
     fog = document.createElement('div');
     fog.className = 'oval-fog';
@@ -289,7 +300,7 @@
     loadBtn = document.createElement('button');
     loadBtn.type = 'button';
     loadBtn.className = 'load-btn';
-    loadBtn.textContent = 'Press to load map';
+    loadBtn.textContent = 'Load map';
     wrap.appendChild(loadBtn);
   }
   if (intro) {
@@ -306,8 +317,136 @@
       }
     } catch (e) {}
     makeLoadBtn();
+    makeLogin();
     updateOvalMask();
   }
+
+  // ---------------------------------------------------------------- login
+  // Before the map loads: "Enter" → who are you? Self-builders also give their MLN ID.
+  // The answer is kept for this visit (body[data-role], sessionStorage) so later the map
+  // can change for each kind of visitor.
+  // PROTOTYPE: any MLN ID is accepted; nothing is checked against a real list of members.
+  function makeLogin() {
+    loadBtn.classList.add('is-waiting');              // "Load map" waits until they've logged in
+    body.classList.add('is-login');                   // (no oval border on the login screen)
+    login = document.createElement('div');
+    login.className = 'login';
+    login.innerHTML =
+      '<button type="button" class="load-btn login-btn">Enter</button>' +
+      '<div class="login-options" role="group" aria-label="Who are you?">' +
+        '<p class="login-title">Who are you?</p>' +
+        ROLES.map(([key, label]) => `<button type="button" class="login-option" data-role="${key}">${esc(label)}</button>`).join('') +
+      '</div>' +
+      '<form class="login-id" novalidate>' +
+        '<label class="login-title" for="mln-id">Enter your unique MLN ID</label>' +
+        '<input id="mln-id" class="login-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. MLN-0427">' +
+        '<p class="login-error" aria-live="polite"></p>' +
+        '<div class="login-row">' +
+          '<button type="button" class="login-option login-back">Back</button>' +
+          '<button type="submit" class="login-option login-go">Continue</button>' +
+        '</div>' +
+      '</form>';
+    wrap.appendChild(login);
+    const idForm = login.querySelector('.login-id'), idInput = login.querySelector('#mln-id');
+
+    function finish(role, id) {
+      body.dataset.role = role;
+      try {
+        sessionStorage.setItem('mapping-role', role);
+        if (id) sessionStorage.setItem('mapping-mln-id', id); else sessionStorage.removeItem('mapping-mln-id');
+      } catch (e) {}
+      login.classList.add('is-gone');
+      setTimeout(() => { login.remove(); login = null; }, 400);
+      loadBtn.classList.remove('is-waiting');
+      body.classList.remove('is-login');               // the oval border fades back in
+    }
+
+    login.querySelector('.login-btn').addEventListener('click', () => {
+      login.classList.add('is-choosing');
+      login.querySelector('.login-option').focus();
+    });
+    login.querySelectorAll('.login-options .login-option').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.role !== 'self-builder') return finish(b.dataset.role);
+      login.classList.replace('is-choosing', 'is-id');  // self-builders: ask for their MLN ID
+      idInput.focus();
+    }));
+    login.querySelector('.login-back').addEventListener('click', () => {
+      login.classList.replace('is-id', 'is-choosing');
+      login.querySelector('.login-error').textContent = '';
+    });
+    idForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const id = idInput.value.trim().toUpperCase();
+      if (!id) {
+        login.querySelector('.login-error').textContent = 'Please enter your MLN ID.';
+        idInput.focus();
+        return;
+      }
+      finish('self-builder', id);
+    });
+  }
+
+  // ---------------------------------------------------------------- Enter page pattern
+  // The flag sheet (images/flag-pattern.jpg, 5 × 5 flags) is cut into its flags and laid out
+  // in a repeating grid underneath the see-through, blurred map. Flags near the mouse slide away from it and
+  // tilt a little, then ease back. Only runs while the Enter page is showing.
+  const PATTERN = { cols: 5, rows: 5, tileW: 56, reach: 150, push: 39.1, tilt: 0.4025, ease: 0.12 };   // tileW: width of one flag on screen
+  (function loginPattern(canvas) {
+    const img = new Image();
+    img.src = 'images/flag-pattern.jpg';
+    const g = canvas.getContext('2d');
+    let tiles = [], W = 0, H = 0, dpr = 1, mouse = null, running = false;
+    function layout() {
+      dpr = window.devicePixelRatio || 1;
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      const tw = PATTERN.tileW, th = tw * (img.naturalHeight / img.naturalWidth) * PATTERN.cols / PATTERN.rows;
+      const cols = Math.ceil(W / tw) + 2, rows = Math.ceil(H / th) + 2;
+      const x0 = W / 2 - tw * Math.ceil(W / 2 / tw) - tw, y0 = H / 2 - th * Math.ceil(H / 2 / th) - th;
+      const old = tiles; tiles = [];
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        const prev = old[tiles.length];
+        tiles.push({ x: x0 + i * tw, y: y0 + j * th, w: tw, h: th,
+          sx: ((i % PATTERN.cols) + PATTERN.cols) % PATTERN.cols, sy: ((j % PATTERN.rows) + PATTERN.rows) % PATTERN.rows,
+          dx: prev ? prev.dx : 0, dy: prev ? prev.dy : 0, r: prev ? prev.r : 0 });
+      }
+    }
+    function frame() {
+      if (!body.classList.contains('is-login')) { running = false; return; }
+      const cw = img.naturalWidth / PATTERN.cols, ch = img.naturalHeight / PATTERN.rows;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, W, H);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);   // white = invisible once multiplied
+      for (const t of tiles) {
+        let tx = 0, ty = 0, tr = 0;
+        if (mouse) {
+          const cx = t.x + t.w / 2, cy = t.y + t.h / 2, ddx = cx - mouse[0], ddy = cy - mouse[1], d = Math.hypot(ddx, ddy) || 1;
+          if (d < PATTERN.reach) {
+            const f = Math.pow(1 - d / PATTERN.reach, 2);
+            tx = ddx / d * f * PATTERN.push; ty = ddy / d * f * PATTERN.push; tr = (ddx / d) * f * PATTERN.tilt;
+          }
+        }
+        t.dx += (tx - t.dx) * PATTERN.ease; t.dy += (ty - t.dy) * PATTERN.ease; t.r += (tr - t.r) * PATTERN.ease;
+        g.save();
+        g.translate(t.x + t.w / 2 + t.dx, t.y + t.h / 2 + t.dy);
+        g.rotate(t.r);
+        g.drawImage(img, t.sx * cw, t.sy * ch, cw, ch, -t.w / 2, -t.h / 2, t.w, t.h);
+        g.restore();
+      }
+      requestAnimationFrame(frame);
+    }
+    function start() {
+      if (running || !img.complete || !img.naturalWidth) return;
+      running = true; layout(); requestAnimationFrame(frame);
+    }
+    img.onload = start;
+    window.addEventListener('resize', () => { if (running) layout(); });
+    window.addEventListener('pointermove', e => { const b = canvas.getBoundingClientRect(); mouse = [e.clientX - b.left, e.clientY - b.top]; });
+    document.addEventListener('pointerleave', () => { mouse = null; });
+    new MutationObserver(start).observe(body, { attributes: true, attributeFilter: ['class'] });
+    start();
+  })($('login-pattern'));
+
   function saveSnapshot() {
     try {
       const w = wrap.clientWidth, h = wrap.clientHeight;
@@ -354,24 +493,162 @@
           map.setPaintProperty('sites-fill', 'fill-opacity', 0.85);
           map.setPaintProperty('sites-line', 'line-opacity', 1);
         }
-        later(INTRO.tags - (INTRO.pause + INTRO.fog - INTRO.sitesEarly), () => {   // tags: when the boxes start, counted from the button press                      // 3. "Site N" boxes, random order
-          const order = tags.map((t, i) => i).sort(() => Math.random() - 0.5);
-          order.forEach((i, n) => later(n * INTRO.tagGap, () => tags[i].getElement().classList.add('tag-in')));
-          // the prompt fades in quickly, together with the first box
-          later(INTRO.promptShift, () => body.classList.add('prompt-show'));
-          later(order.length * INTRO.tagGap + 300, () => {   // 4. the prompt pops in
-            body.classList.remove('is-intro');
-            if (current === -1) setOverviewMovable(true);   // now the map can be spun and nudged
-            body.classList.add('prompt-pop');
-            fog.remove();
-            fog = null;
-            map.setPaintProperty('sites-fill', 'fill-opacity-transition', { duration: 600 });
-          });
+        // 3. the "Site N" boxes and the prompt fade in with the sites, over the same time
+        tags.forEach(t => t.getElement().classList.add('tag-in'));
+        body.classList.add('prompt-show');
+        later(Math.max(INTRO.sites, INTRO.sitesEarly), () => {   // 4. done (once the fog has gone too): the map can be spun and nudged
+          body.classList.remove('is-intro');
+          if (current === -1) setOverviewMovable(true);
+          body.classList.add('prompt-pop');
+          fog.remove();
+          fog = null;
+          map.setPaintProperty('sites-fill', 'fill-opacity-transition', { duration: 600 });
         });
       });
     }
   }
   window.addEventListener('resize', updateOvalMask);
+
+  // In a site, "Back to the map" takes Mapping Ecologies' place (top left) and the title slides
+  // right to make room. Measured, so it lines up whatever the window size.
+  function placeBackBtn() {
+    const brand = document.querySelector('.brand').getBoundingClientRect();
+    const back = $('back-btn').getBoundingClientRect();
+    const root = document.documentElement.style;
+    root.setProperty('--back-top', ((brand.top + brand.height / 2) / UI).toFixed(1) + 'px');   // / UI: both are scaled
+    root.setProperty('--brand-shift', ((back.width + 10 * UI) / UI).toFixed(1) + 'px');
+  }
+  window.addEventListener('resize', placeBackBtn);
+  // ---------------------------------------------------------------- date circle
+  // Shows the day picked on the timeline (see render) and the time now, ticking every minute.
+  function tickClock() {
+    const t = new Date();
+    $('dc-time').textContent = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+    setTimeout(tickClock, 60000 - t.getSeconds() * 1000 - t.getMilliseconds() + 50);
+  }
+  tickClock();
+
+  // The date circle sits next to "Site information" and can be dragged anywhere on the screen
+  // (kept below the banner and above the timeline). It stays where it was put for the visit.
+  (function dragDateCircle(el) {
+    let x = null, y = null, start = null, moved = false;
+    try { [x, y] = JSON.parse(sessionStorage.getItem('date-circle-pos')) || [null, null]; moved = x !== null; } catch (e) {}
+    function place() {
+      if (!moved) x = null;   // until it's been dragged, keep it next to "Site information"
+      const w = wrap.clientWidth, h = wrap.clientHeight, size = el.getBoundingClientRect().width;
+      const top = Math.min(document.querySelector('.site-header').getBoundingClientRect().bottom, $('site-info').getBoundingClientRect().top || Infinity);
+      if (x === null) {   // first time: just left of the "Site information" circle
+        const info = $('site-info').getBoundingClientRect(), b = wrap.getBoundingClientRect();
+        if (!info.width) return;
+        x = info.left - b.left - size - 14 * UI; y = info.top - b.top;
+      }
+      x = Math.min(Math.max(8, x), w - size - 8);
+      y = Math.min(Math.max(top, y), h - 130 - size);
+      el.style.transform = `translate(${(x / UI).toFixed(1)}px, ${(y / UI).toFixed(1)}px)`;   // / UI: the circle is scaled
+    }
+    el.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      start = { px: e.clientX, py: e.clientY, x, y };
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('is-dragging');
+    });
+    el.addEventListener('pointermove', e => {
+      if (!start) return;
+      x = start.x + e.clientX - start.px; y = start.y + e.clientY - start.py;
+      moved = true;   // it's been placed by hand now
+      place();
+    });
+    const end = () => {
+      if (!start) return;
+      start = null;
+      el.classList.remove('is-dragging');
+      moved = true;
+      try { sessionStorage.setItem('date-circle-pos', JSON.stringify([x, y])); } catch (e) {}
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    window.addEventListener('resize', place);
+    placeDateCircle = place;
+    resetPositions.push(() => { moved = false; try { sessionStorage.removeItem('date-circle-pos'); } catch (e) {} place(); });
+    document.querySelector('.site-bar').addEventListener('transitionend', e => { if (e.propertyName === 'transform') place(); });   // after it slides in
+    // place it once a site is open (the "Site information" circle is needed to find its spot)
+    new MutationObserver(() => { if (body.classList.contains('is-site')) requestAnimationFrame(place); })
+      .observe(body, { attributes: true, attributeFilter: ['class'] });
+  })($('date-circle'));
+
+  // ---------------------------------------------------------------- site information
+  // The "Site information" button opens to show the site's details, and closes again.
+  function showSiteInfo(open) {
+    $('site-info').classList.toggle('is-open', open);
+    $('site-info-toggle').setAttribute('aria-expanded', String(open));
+  }
+  $('site-info-toggle').addEventListener('click', () => {
+    if ($('site-info').dataset.dragged) return delete $('site-info').dataset.dragged;   // that was a drag, not a click
+    showSiteInfo(!$('site-info').classList.contains('is-open'));
+  });
+
+  // Drag the circle anywhere on the screen (a short press still opens/closes it).
+  // It stays where it was put for the rest of the visit, and never goes off screen.
+  (function dragSiteInfo(el) {
+    let off = [0, 0], start = null;
+    try { off = JSON.parse(sessionStorage.getItem('site-info-pos')) || off; } catch (e) {}
+    const apply = () => {
+      el.style.translate = `${off[0] / UI}px ${off[1] / UI}px`;   // / UI: the circle is scaled
+      // keep it on screen (and below the banner)
+      const r = el.getBoundingClientRect(), b = wrap.getBoundingClientRect();
+      const top = document.querySelector('.site-header').getBoundingClientRect().bottom;
+      const fx = r.left < b.left ? b.left - r.left : r.right > b.right ? b.right - r.right : 0;
+      const fy = r.top < top ? top - r.top : r.bottom > b.bottom ? b.bottom - r.bottom : 0;
+      if (fx || fy) { off = [off[0] + fx, off[1] + fy]; el.style.translate = `${off[0] / UI}px ${off[1] / UI}px`; }
+    };
+    apply();
+    el.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      start = { px: e.clientX, py: e.clientY, x: off[0], y: off[1], moved: false, pointer: e.pointerId };
+    });
+    el.addEventListener('pointermove', e => {
+      if (!start) return;
+      const dx = e.clientX - start.px, dy = e.clientY - start.py;
+      if (!start.moved && Math.hypot(dx, dy) < 5) return;
+      if (!start.moved) el.setPointerCapture(start.pointer);   // only grab the pointer once it's really a drag
+      start.moved = true;
+      el.classList.add('is-dragging');
+      off = [start.x + dx, start.y + dy];
+      apply();
+    });
+    const end = () => {
+      if (!start) return;
+      if (start.moved) {
+        el.dataset.dragged = '1';
+        setTimeout(() => delete el.dataset.dragged, 0);   // (in case no click follows)
+        try { sessionStorage.setItem('site-info-pos', JSON.stringify(off)); } catch (e) {}
+      }
+      el.classList.remove('is-dragging');
+      start = null;
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    window.addEventListener('resize', apply);
+    el.addEventListener('transitionend', apply);   // after it grows, nudge it back on screen if needed
+    resetPositions.push(() => { off = [0, 0]; try { sessionStorage.removeItem('site-info-pos'); } catch (e) {} apply(); });
+  })($('site-info'));
+  // Rows only show when the site has that detail (architect, stage and week are in data/sites.geojson).
+  // A site without a "week" shows the timeline's week instead (see render).
+  function fillSiteInfo(p) {
+    const rows = [
+      ['Site architect', p.architect],
+      ['Area', p.area_ha != null ? p.area_ha + ' ha' : ''],
+      ['Week no. of self-build', p.week != null ? String(p.week) : '<span id="site-week">–</span>'],   // fixed if the site has one, otherwise follows the timeline
+      ['Current stage', p.stage]
+    ].filter(([, v]) => v);
+    $('site-info-facts').innerHTML = rows.map(([k, v]) =>
+      `<dt>${esc(k)}</dt><dd>${v.startsWith('<span id=') ? v : esc(v)}</dd>`).join('');
+  }
+
+  // "Click on a flag to learn more": the × hides it for the rest of the visit
+  $('flag-prompt-close').addEventListener('click', e => { e.stopPropagation(); body.classList.add('prompt-dismissed'); });
+  document.fonts && document.fonts.ready.then(placeBackBtn);
+  placeBackBtn();
 
   // "home": go right back to the load screen (blurred oval + "Press to load map"), without reloading
   function backToLoadScreen() {
@@ -428,9 +705,13 @@
     hoverSite(-1);
     map.setPaintProperty('sites-line', 'line-opacity', 1);
     $('timeline').classList.add('is-collapsed');   // each site starts with just the bar chart
+    showMelon(false);
     drawArches([]);
     $('site-name').textContent = 'Site ' + p.number;
     $('site-place').textContent = p.name;
+    $('site-info-title').textContent = p.name;     // on the "Site information" circle
+    showSiteInfo(false);                           // each site starts with "Site information" closed
+    fillSiteInfo(p);
     styleSites();
     updateOvalMask();
     freeCamera();
@@ -441,14 +722,27 @@
     lockToSite(i);
     if (updateHash) history.replaceState(null, '', '#site-' + p.number);
 
-    const data = obsCache[p.number] || (obsCache[p.number] = await fetch('data/observations/site-' + p.number + '.json', { cache: 'no-cache' })
+    const base = obsCache[p.number] || (obsCache[p.number] = await fetch('data/observations/site-' + p.number + '.json', { cache: 'no-cache' })
       .then(r => r.ok ? r.json() : null).catch(() => null));
+    const data = await withFieldFlags(base, p.number);
     if (current !== i) return; // user moved on while loading
     setupTimeline(data);
   }
 
+  // Flags recorded with the field app (field/) on this phone/computer join the site's own flags.
+  // Without a species they count as a habitat note, so Melon's ecology maths still works.
+  async function withFieldFlags(data, siteNo) {
+    const field = window.FieldStore ? await FieldStore.forSite(siteNo) : [];
+    const extra = field.filter(o => o.lngLat).map(o => ({ ...o, species: o.species || 'habitat', links: o.links || [] }));
+    if (!extra.length) return data;
+    const latest = extra.reduce((m, o) => (o.date > m ? o.date : m), '');
+    if (!data) return { site: siteNo, acquired: extra.reduce((m, o) => (o.date < m ? o.date : m), latest), until: latest, observations: extra };
+    return { ...data, until: latest > data.until ? latest : data.until, observations: data.observations.concat(extra) };
+  }
+
   function leaveSite() {
     if (current === -1) return;
+    body.classList.remove('is-focus'); $('opt-focus').checked = false;
     stopPlay();
     clearFlags();
     current = -1;
@@ -457,6 +751,7 @@
     styleSites();
     tags.forEach(t => t.getElement().classList.add('tag-in'));   // in case the intro was cut short
     drawArches([]);
+    showMelon(false);
     history.replaceState(null, '', location.pathname + location.search);
     updateOvalMask();
     freeCamera();
@@ -467,7 +762,23 @@
     map.once('moveend', () => { if (current === -1) { holdOverview(); if (!body.classList.contains('is-intro')) setOverviewMovable(true); } });
   }
 
-  $('back-btn').addEventListener('click', leaveSite);
+  $('back-btn').addEventListener('click', () => { if (body.classList.contains('is-melon')) showMelonPage(false); else leaveSite(); });
+
+  // ---------------------------------------------------------------- Melon page
+  // On the start page the Melon button opens a page about Melon over a blurred map (no oval),
+  // and so does "What is Melon?" in a site's Melon panel. "Back to the map" (or Esc) closes it
+  // and goes back to wherever the user was.
+  function showMelonPage(on) {
+    body.classList.toggle('is-melon', on);
+    if (on) $('melon-page').hidden = false;
+    else setTimeout(() => { if (!body.classList.contains('is-melon')) $('melon-page').hidden = true; }, 450);
+    $('melon-btn').setAttribute('aria-expanded', String(on));
+    if (current === -1) setOverviewMovable(!on);   // (from a site, the map stays as it was)
+    else if (on) showMelon(false);               // close the small Melon panel behind it
+    hoverSite(-1);
+    if (on) { $('melon-page').scrollTop = 0; requestAnimationFrame(() => $('melon-page').classList.add('is-in')); }
+    else $('melon-page').classList.remove('is-in');
+  }
   // "Mapping Ecologies" and "Map" in the banner: already on this page, so don't reload.
   // Inside a site they act like "Back to the map"; on the start page they do nothing.
   // "home" (bottom left): back to the load screen
@@ -475,6 +786,8 @@
   document.querySelectorAll('.site-header a[href="index.html"]').forEach(a =>
     a.addEventListener('click', e => { e.preventDefault(); leaveSite(); }));
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && body.classList.contains('is-melon')) return showMelonPage(false);
+    if (e.key === 'Escape' && body.classList.contains('is-focus')) return setFocus(false);
     if (e.key === 'Escape' && openFlag) return closeFlag();
     if (e.key === 'Escape' && current !== -1) leaveSite();
   });
@@ -498,13 +811,15 @@
 
   function makeFlag(o) {
     const sp = speciesBy[o.species] || speciesBy.habitat;
+    const label = o.speciesName || (o.source === 'field-app' && FLAG_LABEL[categoryOf(o)]) || sp.name.replace(/ \(.*\)/, '');
     const el = document.createElement('div');
     el.className = 'flag';
     el.innerHTML =
       `<div class="bubble" role="dialog" aria-label="Observation">` +
         `<svg class="bubble-shape" aria-hidden="true"><path class="drop"/><path class="stem"/></svg>` +
         `<div class="bubble-content">` +
-          `<p class="bubble-meta"><span class="bubble-when"></span> · ${esc(sp.name.replace(/ \(.*\)/, ''))}</p>` +
+          `<p class="bubble-meta"><span class="bubble-when"></span> · ${esc(label)}</p>` +
+          (o.photo ? `<img class="bubble-photo" src="${o.photo}" alt="Photo of the flag">` : '') +
           `<p class="bubble-text">${esc(o.text)}</p>` +
           `<p class="bubble-source">Identified by Melon from a photo · ${esc(fmt(toDay(o.date), { day: 'numeric', month: 'short' }))}${o.time ? ' ' + esc(o.time) : ''}</p>` +
           `<button type="button" class="bubble-speaker" aria-label="Play recording">${SPEAKER}</button>` +
@@ -672,6 +987,9 @@
     }
 
     const week = Math.floor((today - startDay) / 7);
+    if ($('site-week')) $('site-week').textContent = String(week + 1);   // in "Site information"
+    $('dc-day').textContent = fmt(today, { weekday: 'long' });           // date circle: the day on the timeline
+    $('dc-date').textContent = fmt(today, { day: 'numeric', month: 'short', year: 'numeric' });
     $('tl-date').textContent = fmt(today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
     $('tl-bars').querySelectorAll('span').forEach((s, i) => s.classList.toggle('is-now', i === week));
     if (week !== lastWeek) { lastWeek = week; renderSuggestions(week); }
@@ -731,12 +1049,7 @@
       : '';
 
     $('suggest-body').innerHTML = `
-      <details class="melon-about"><summary>What is Melon?</summary>
-        <p>Melon is Maryhill Living Network's own small AI. It is trained on Scottish species, ecology,
-        local weather and news, and the self-build process, and it runs privately for the community with a
-        tiny footprint compared with large AI models. It reads the photos of your flags, places them on the
-        map, finds the links between them and suggests what to do next.</p>
-      </details>
+      <button type="button" class="melon-about" data-open-melon>What is Melon? <span aria-hidden="true">&rarr;</span></button>
       ${firsts}
       <h4>Interventions</h4>
       <ol class="suggestions">${r.suggestions.map(s => `
@@ -910,7 +1223,37 @@
       btn.setAttribute('aria-expanded', String(open));
     });
   }
-  toggle($('suggest-toggle'), $('suggest'));
+  // ---------------------------------------------------------------- options (next to the Key)
+  toggle($('options-toggle'), $('options'));
+  $('opt-textures').addEventListener('change', e => {
+    const on = e.target.checked;
+    map.getStyle().layers.filter(l => l.id.startsWith('tx-') && l.type === 'fill')
+      .forEach(l => map.setLayoutProperty(l.id, 'visibility', on ? 'visible' : 'none'));
+    map.setPaintProperty('buildings-3d', 'fill-extrusion-pattern', on ? ($('opt-neat').checked ? 'tex-building-neat' : 'tex-building') : undefined);
+  });
+  $('opt-neat').addEventListener('change', e => MapTextures.setNeat(map, e.target.checked));
+  $('opt-3d').addEventListener('change', e => map.setLayoutProperty('buildings-3d', 'visibility', e.target.checked ? 'visible' : 'none'));
+  // Focus mode: only what's inside the oval and the timeline stay on screen (Esc or the faint Options tab to leave)
+  function setFocus(on) {
+    body.classList.toggle('is-focus', on);
+    $('opt-focus').checked = on;
+    if (on) { $('options').classList.remove('is-open'); $('options-toggle').setAttribute('aria-expanded', 'false'); closeFlag(); }
+  }
+  $('opt-focus').addEventListener('change', e => setFocus(e.target.checked));
+
+  // Melon panel: opened by the Melon logo in the banner, closed with its ×
+  function showMelon(on) {
+    $('suggest').classList.toggle('is-shown', on);
+    $('melon-btn').setAttribute('aria-expanded', String(on));
+  }
+  $('suggest-body').addEventListener('click', e => { if (e.target.closest('[data-open-melon]')) showMelonPage(true); });
+  $('melon-page-close').addEventListener('click', () => showMelonPage(false));   // × on the Melon page
+  $('melon-btn').addEventListener('click', () => {
+    if (current !== -1) return showMelon(!$('suggest').classList.contains('is-shown'));   // in a site: the Melon panel
+    if (!body.classList.contains('is-intro')) showMelonPage(!body.classList.contains('is-melon'));   // start page: the Melon page
+  });
+  $('suggest-close').addEventListener('click', e => { e.stopPropagation(); showMelon(false); });
+  $('suggest-close').addEventListener('pointerdown', e => e.stopPropagation());   // not a drag
   toggle($('key-toggle'), $('key'));
 
   // Drag the Melon panel around by its title bar. A short click still opens/closes it.
@@ -955,8 +1298,8 @@
     handle.addEventListener('pointerup', end);
     handle.addEventListener('pointercancel', end);
     window.addEventListener('resize', () => { if (box.style.left) place(...at()); });
+    resetPositions.push(() => { box.style.left = box.style.top = box.style.right = ''; try { localStorage.removeItem(KEY); } catch (e) {} });
   })($('suggest'), $('suggest-toggle'));
-  if (isPhone()) { $('suggest').classList.remove('is-open'); $('suggest-toggle').setAttribute('aria-expanded', 'false'); }
 
   // ---------------------------------------------------------------- key
   function buildKey() {
@@ -988,6 +1331,8 @@
     Flags.install(species);
     buildKey();
 
+    MapTextures.install(map);   // textured parks, water, roads... (js/textures.js)
+
     if (boundary) {
       map.addSource('boundary', { type: 'geojson', data: boundary });
       map.addLayer({ id: 'boundary', type: 'line', source: 'boundary',
@@ -1004,6 +1349,7 @@
     map.addLayer({ id: 'buildings-3d', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13,
       paint: {
         'fill-extrusion-color': BUILDING_3D.colour,
+        'fill-extrusion-pattern': 'tex-building',
         'fill-extrusion-opacity': BUILDING_3D.opacity,
         'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0]
@@ -1015,7 +1361,7 @@
       const el = document.createElement('button');
       el.type = 'button';
       el.className = intro ? 'site-tag tag-wait' : 'site-tag';
-      el.textContent = 'Site ' + f.properties.number;
+      el.textContent = f.properties.name;   // the site's real name (was "Site N")
       el.style.setProperty('--c', f.properties.colour);
       el.addEventListener('mouseenter', () => hoverSite(i));
       el.addEventListener('mouseleave', () => hoverSite(-1));

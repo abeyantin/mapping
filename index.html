@@ -6,6 +6,9 @@
   <title>Maryhill Living Network</title>
   <meta name="description" content="Self-build sites on derelict land in Maryhill, Glasgow, and the ecology the self-builders observe on them.">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="page-map page-app is-overview">
@@ -14,6 +17,9 @@
     <span class="version">version 1.0 2036</span>
     <a class="home-btn" href="index.html" title="Back to the start screen">home</a>
     <nav class="site-nav" aria-label="Main">
+      <button type="button" class="melon-btn" id="melon-btn" aria-controls="suggest" aria-expanded="false" title="Open Melon">
+        <img src="images/melon-logo-blue.png" alt="Melon">
+      </button>
       <a aria-disabled="true" class="is-disabled">About</a>   <!-- About is switched off for now -->
     </nav>
   </header>
@@ -27,31 +33,97 @@
     <p class="oval-prompt">Click on a self-build site to enter</p>
 
     <!-- ===== Site view ===== -->
+    <!-- Enter page: a pattern made from the flag sheet (Flags/printing.jpg) over the blurred map -->
+    <canvas class="login-pattern" id="login-pattern" aria-hidden="true"></canvas>
+    <button type="button" class="back-btn" id="back-btn">&larr; Back to the map</button>
+
+    <!-- ===== Melon page (from the Melon button on the start page) ===== -->
+    <section class="melon-page" id="melon-page" aria-label="Melon, the community AI" hidden>
+      <button type="button" class="melon-page-close" id="melon-page-close" aria-label="Close the Melon page">&times;</button>
+      <div class="melon-page-card" id="melon-page-card">
+        <img class="melon-page-logo" src="images/melon-logo-blue.png" alt="">
+        <h1>Melon</h1>
+        <div class="m1-cols">
+        <div class="m1-col">
+        <p>Melon is a small AI Language Model, designed and created by Maryhill Living Network to aid the process of ecological mapping, education and visualisation.</p>
+        <p>We understand that many people in the community are still averse to the idea of using Artificial Intelligence to guide human processes, due to the profound negative effects that AI and technology companies have had on physical and social environments over the past 15 years.</p>
+        <p>We have made the careful decision to use a small AI Language Model, as opposed to a large parameter model to help guide the process of repairing fractured ecologies.</p>
+        <p>The benefits of using a small AI model are vast but include:</p>
+        <ul>
+          <li>Greatly reduced ecological footprint compared to large models.</li>
+          <li>Small AI models are trained deeply on small, carefully chosen datasets which allow improved subject specificity, often outperforming large models.</li>
+          <li>The MLN AI is a community-owned, private model that is used to specifically give insight on repairing fractured ecologies.</li>
+          <li>Small AI can be built into personal devices and operate offline.</li>
+        </ul>
+        </div>
+        <div class="m1-col">
+        <h2>How does MLN AI work?</h2>
+        <p>MLN AI is trained specifically on small datasets such as:</p>
+        <ul>
+          <li>Scottish species (native, introduced and invasive)</li>
+          <li>Natural sciences such as; ecology, biology, chemistry and geology</li>
+          <li>Local weather</li>
+          <li>Local news</li>
+          <li>Maryhill Living Network&rsquo;s self-build process</li>
+          <li>Local knowledge, both historic and emerging</li>
+        </ul>
+        <p>Melon interprets the self-builders physical mapping and recordings and translates this data to a digital map where the ecological observations and changing environment can be seen over time. Melon uses its knowledge in combination with human knowledge to draw links between observations, species and environmental factors. Melon records these inter-ecological relations and categorises them by <strong class="k-sup">supporting</strong>, <strong class="k-reg">regulating</strong>, or <strong class="k-harm">harmful</strong>.</p>
+        <p>By analysing identified species, and environmental data, Melon can make suggestions for human interventions that will enhance biodiversity and help repair a fractured ecology.</p>
+        <p>Through the mapping ecologies website self-builders can look through Melon&rsquo;s suggested interventions, and respond through &lsquo;action&rsquo; or &lsquo;challenge&rsquo;.</p>
+        <p>If the self-builder agrees with a suggested intervention, they &lsquo;action&rsquo; it, and the intervention will be added to a weekly action plan of tasks to be undertaken by the self-builders to enhance ecological function and biodiversity.</p>
+        <p>If the self-builder disagrees with the suggestion for any reason, they can &lsquo;challenge&rsquo;, by telling Melon why they disagree. This challenge will be used to further train Melon, to ensure that its future suggestions are more accurate and helpful.</p>
+        </div>
+        </div>
+      </div>
+    </section>
+    <div class="date-circle" id="date-circle" aria-live="polite">
+      <span class="date-circle-day" id="dc-day">–</span>
+      <span class="date-circle-date" id="dc-date">–</span>
+      <span class="date-circle-time" id="dc-time">--:--</span>
+    </div>
     <div class="site-bar">
-      <button type="button" class="back-btn" id="back-btn">&larr; Back to the map</button>
-      <div class="site-title">
-        <strong id="site-name">Site</strong>
-        <span id="site-place"></span>
+      <div class="site-info" id="site-info">
+        <button type="button" class="site-info-toggle" id="site-info-toggle" aria-expanded="false" aria-controls="site-info-body">
+          <strong class="site-info-title" id="site-info-title">Site</strong>
+          <span class="site-info-label">Site information</span>
+          <span class="site-info-chev" aria-hidden="true"></span>
+        </button>
+        <div class="site-info-body" id="site-info-body">
+          <div class="site-info-inner">
+            <p class="site-info-name"><strong id="site-place"></strong><span id="site-name" hidden></span></p>
+            <dl class="site-info-facts" id="site-info-facts"></dl>
+          </div>
+        </div>
       </div>
     </div>
 
-    <p class="flag-prompt">Click on a flag to learn more about the observation</p>
+    <p class="flag-prompt" id="flag-prompt">Click on a flag to learn more<button type="button" class="flag-prompt-close" id="flag-prompt-close" aria-label="Hide this tip">&times;</button></p>
 
-    <aside class="suggest" id="suggest" aria-label="Melon, the community AI">
-      <button type="button" class="suggest-head" id="suggest-toggle" aria-expanded="false" title="Show or hide">
-        <span class="suggest-badge" aria-hidden="true">M</span>
+    <aside class="suggest is-open" id="suggest" aria-label="Melon, the community AI">
+      <div class="suggest-head" id="suggest-toggle" title="Drag to move">
         <span>
           <strong>Melon</strong>
           <small id="suggest-week">Community AI</small>
         </span>
-        <span class="chev" aria-hidden="true"></span>
-      </button>
+        <button type="button" class="suggest-close" id="suggest-close" aria-label="Close Melon">&times;</button>
+      </div>
       <div class="suggest-body" id="suggest-body"></div>
     </aside>
 
-    <div class="key" id="key">
-      <button type="button" class="key-head" id="key-toggle" aria-expanded="false">Key</button>
-      <div class="key-body" id="key-body"></div>
+    <div class="bottom-tabs">
+      <div class="key" id="key">
+        <button type="button" class="key-head" id="key-toggle" aria-expanded="false">Key</button>
+        <div class="key-body" id="key-body"></div>
+      </div>
+      <div class="key options" id="options">
+        <button type="button" class="key-head" id="options-toggle" aria-expanded="false">Options</button>
+        <div class="key-body options-body">
+          <label class="opt opt-focus"><span>Focus mode <em>only the oval and the timeline</em></span><input type="checkbox" id="opt-focus"><i aria-hidden="true"></i></label>
+          <label class="opt"><span>Neat patterns <em>shapes in tidy rows instead of scattered</em></span><input type="checkbox" id="opt-neat"><i aria-hidden="true"></i></label>
+          <label class="opt"><span>Map textures</span><input type="checkbox" id="opt-textures" checked><i aria-hidden="true"></i></label>
+          <label class="opt"><span>3D buildings</span><input type="checkbox" id="opt-3d" checked><i aria-hidden="true"></i></label>
+        </div>
+      </div>
     </div>
 
     <div class="timeline is-collapsed" id="timeline" title="Show the timeline">
@@ -69,9 +141,11 @@
   </main>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="js/textures.js"></script>
   <script src="js/flags.js"></script>
   <script src="js/ecology.js"></script>
   <script src="js/teardrop.js"></script>
+  <script src="js/field-store.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

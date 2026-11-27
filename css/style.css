@@ -21,8 +21,8 @@
   --ui: .9;                 /* size of all buttons, boxes and text (1 = original, .9 = 10% smaller) */
   --edge: 30.4px;           /* side margin: lines everything up with "Mapping Ecologies" and the Map/About buttons */
   --panel-w: 400px;
-  --font-display: "Tchig Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --font-body: "Tchig Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: "Space Mono", ui-monospace, Menlo, monospace;   /* Space Mono, from Google Fonts */
+  --font-body: "Space Mono", ui-monospace, Menlo, monospace;
 }
 
 * { box-sizing: border-box; }
@@ -34,6 +34,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   display: flex; align-items: center; justify-content: space-between;
   padding: 16.8px var(--edge) 0; background: transparent; border-bottom: none;   /* top padding moves the title and buttons down, side padding brings them in */
 }
+/* the banner itself lets clicks through (so the back button under it works); its buttons still catch them */
+.site-header { pointer-events: none; }
+.site-header > * { pointer-events: auto; }
 .brand { font-family: var(--font-display); font-weight: 400; font-size: 18px; color: var(--accent); background: #ffffff; border: 1.5px solid var(--accent); padding: 6px 12px; text-decoration: none; letter-spacing: -0.01em; }
 .brand span { font-weight: 400; color: var(--muted); }
 .site-nav { display: flex; gap: 8px; }
@@ -188,7 +191,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 }
 .site-tag:hover, .site-tag:focus-visible { background: var(--c); color: #ffffff; border-color: var(--c); }
 /* Hover tint inside the oval (colour + strength set in js/app.js); fades in/out */
-.oval-tint { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s ease, background-color .35s ease; }
+.oval-tint { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s cubic-bezier(.4,0,.2,1), background-color .9s cubic-bezier(.4,0,.2,1); }   /* slow, soft fade in and out */
 .is-site .oval-tint { display: none; }
 .is-site .site-tag { display: none; }
 
@@ -204,9 +207,10 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   transition: opacity 2.2s ease;   /* = INTRO.fog in js/app.js */
 }
 .is-site .oval-fog, .is-site .map-snap { display: none; }
-/* "Site N" boxes just appear, one at a time (no movement) */
-.site-tag.tag-wait { visibility: hidden; }
-.site-tag.tag-wait.tag-in { visibility: visible; }
+/* "Site N" boxes fade in together with the sites (1.2s = INTRO.sites in js/app.js) */
+/* (filter, not opacity: the map sets its own opacity on these boxes) */
+.site-tag.tag-wait { filter: opacity(0); visibility: hidden; }
+.site-tag.tag-wait.tag-in { filter: opacity(1); visibility: visible; transition: filter 1.2s ease; }
 /* "Press to load map": in the middle of the oval (js/app.js keeps it centred) */
 .load-btn {
   position: absolute; z-index: 8; transform: translate(-50%, -50%);
@@ -220,9 +224,45 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .load-btn:hover, .load-btn:focus-visible, .is-intro .brand:hover, .is-intro .site-nav a:hover { opacity: 1; }
 .brand, .site-nav a { transition: opacity .6s ease, background-color .15s, color .15s; }
 .load-btn.is-gone { opacity: 0; pointer-events: none; }
+/* Login: comes before "Press to load map", in the middle of the oval */
+.load-btn.is-waiting { opacity: 0; visibility: hidden; pointer-events: none; }
+.is-login .oval-ring { opacity: 0; }   /* no oval border on the login screen */
+.is-login .site-nav { opacity: 0; visibility: hidden; pointer-events: none; }   /* no Melon / About buttons on the login screen */
+.site-nav { transition: opacity .6s ease, visibility .6s; }
+.login { position: absolute; z-index: 9; transform: translate(-50%, -50%); display: grid; place-items: center; transition: opacity .35s ease; }
+.login.is-gone { opacity: 0; pointer-events: none; }
+.login .login-btn { zoom: 1; position: static; transform: none; color: var(--accent); border-color: var(--accent); min-width: 154px; font-size: 16.5px; padding: 13.2px 24.2px; }   /* 10% bigger than "Press to load map" */
+.login .login-btn:hover, .login .login-btn:focus-visible { background: var(--accent); color: #ffffff; }
+.login-options { display: none; flex-direction: column; gap: 8px; width: min(420px, 86vw); }
+.login.is-choosing .login-btn { display: none; }
+.login.is-choosing .login-options { display: flex; animation: login-in .35s ease; }
+/* MLN ID step (self-builders) */
+.login-id { display: none; flex-direction: column; gap: 8px; width: min(420px, 86vw); }
+.login.is-id .login-btn { display: none; }
+.login.is-id .login-id { display: flex; animation: login-in .35s ease; }
+.login-input {
+  font-family: var(--font-display); font-size: 16px; letter-spacing: .05em; padding: 12px 16px;
+  background: #ffffff; color: var(--ink); border: 1.5px solid var(--accent); border-radius: 0; outline: none;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12);
+}
+.login-input::placeholder { color: #b5b3ad; }
+.login-input:focus { box-shadow: 0 0 0 3px rgba(42,108,255,.18), 0 4px 16px rgba(0,0,0,.12); }
+.login-error { margin: 0; min-height: 1.2em; font-family: var(--font-display); font-size: 12px; color: #e5322d; text-align: center; }
+.login-row { display: flex; gap: 8px; }
+.login-row .login-option { flex: 1; text-align: center; }
+.login-row .login-back { flex: none; color: var(--ink); border-color: var(--ink); }
+.login-row .login-back:hover, .login-row .login-back:focus-visible { background: var(--ink); color: #ffffff; }
+@keyframes login-in { from { opacity: 0; } to { opacity: 1; } }
+.login-title { margin: 0 0 4px; text-align: center; font-family: var(--font-display); font-size: 13px; color: var(--muted); }
+.login-option {
+  background: #ffffff; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 0;
+  font-family: var(--font-display); font-size: 14px; line-height: 1.35; padding: 12px 16px; text-align: left; cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); opacity: .9; transition: opacity .15s, background-color .15s, color .15s;
+}
+.login-option:hover, .login-option:focus-visible { opacity: 1; background: var(--accent); color: #ffffff; }
 /* "Click on a self-build site to enter": hidden during the intro, fades in quickly halfway through the site boxes */
 .is-intro .oval-prompt { opacity: 0; visibility: hidden; transition: none; }
-.is-intro.prompt-show .oval-prompt { opacity: .6; visibility: visible; transition: opacity .3s ease; }   /* quick fade in */
+.is-intro.prompt-show .oval-prompt { opacity: .6; visibility: visible; transition: opacity 1.2s ease; }   /* fades in with the sites (= INTRO.sites) */
 
 
 /* ---------- Site view ---------- */
@@ -242,13 +282,61 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   background: #ffffff; color: var(--go); border: 0; border-radius: 0; padding: 10px 16px;
   box-shadow: 0 4px 16px rgba(0,0,0,.18); opacity: .5; transition: opacity .2s ease;
 }
-.back-btn:hover, .back-btn:focus-visible { opacity: 1; }
-.site-title {
-  background: var(--surface); border-radius: 0; padding: 9px 16px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
-  display: flex; gap: 8px; align-items: baseline; font-family: var(--font-display);
+.is-site .back-btn:hover, .is-site .back-btn:focus-visible { opacity: 1; transition: opacity .2s ease; }
+/* In a site: "Back to the map" sits where Mapping Ecologies was, and the title slides right
+   (--back-top and --brand-shift are measured in js/app.js, placeBackBtn).
+   The button always lives up there and just fades in as the title slides away, so nothing jumps. */
+.back-btn { position: fixed; left: var(--edge); top: var(--back-top, 45px); transform: translateY(-50%); z-index: 1001;
+  transition: opacity .35s ease .15s, visibility 0s linear 0s; }
+.is-overview .back-btn { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s linear .25s; }
+.brand { transition: opacity .6s ease, background-color .15s, color .15s, transform .45s cubic-bezier(.3,.7,.3,1); }
+.is-site .brand { transform: translateX(var(--brand-shift, 200px)); }
+/* Date circle: same size as the closed "Site information" circle; can be dragged around (js/app.js) */
+.date-circle.is-dragging { cursor: grabbing; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+.is-overview .date-circle { opacity: 0; visibility: hidden; }
+.site-bar { gap: 14px; }
+.date-circle {
+  position: absolute; left: 0; top: 0; z-index: 6; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: opacity .4s ease, visibility .4s;
+  width: 132px; height: 132px; border-radius: 50%; flex: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: var(--surface); box-shadow: 0 4px 16px rgba(0,0,0,.12); font-family: var(--font-display); text-align: center;
 }
-.site-title strong { font-size: 16px; }
-.site-title span { color: var(--muted); font-size: 14px; }
+.date-circle-day { font-size: 11px; color: var(--muted); }
+.date-circle-date { font-size: 13px; color: var(--ink); }
+.date-circle-time { font-size: 22px; font-weight: 700; color: var(--accent); letter-spacing: .02em; margin-top: 2px; }
+@media (max-width: 719px) { .date-circle { width: 104px; height: 104px; } .date-circle-time { font-size: 18px; } }
+
+/* "Site information": a circle on the right that grows to show the site's details */
+.site-bar { z-index: 7; left: auto; right: var(--edge); justify-content: flex-end; align-items: flex-start; }
+.site-info {
+  width: 132px; height: 132px; border-radius: 50%; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--surface); box-shadow: 0 4px 16px rgba(0,0,0,.12); font-family: var(--font-display); text-align: center;
+  transition: width .45s cubic-bezier(.3,.7,.3,1), height .45s cubic-bezier(.3,.7,.3,1);
+}
+.site-info.is-open { width: 330px; height: 330px; }
+.site-info { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.site-info.is-dragging { cursor: grabbing; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+.site-info.is-dragging .site-info-toggle { cursor: grabbing; }
+.site-info-toggle {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none;
+  background: none; border: 0; padding: 6px 10px; font: inherit; font-size: 14px; line-height: 1.25; color: var(--ink); cursor: pointer;
+  width: 110px;
+}
+.site-info-toggle:hover { color: var(--accent); }
+.site-info-chev { width: 8px; height: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg); transition: transform .3s ease; }
+.site-info.is-open .site-info-chev { transform: translateY(3px) rotate(225deg); }
+/* the details fade in once the circle has grown */
+.site-info-body { max-height: 0; opacity: 0; overflow: hidden; width: 210px; transition: max-height .4s ease, opacity .2s ease; }
+.site-info.is-open .site-info-body { max-height: 260px; opacity: 1; transition: max-height .45s ease, opacity .3s ease .2s; }
+.site-info-inner { padding: 4px 0 6px; }
+.site-info-name { margin: 4px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.site-info-name strong { font-size: 16px; }
+.site-info-facts { display: flex; flex-direction: column; align-items: center; margin: 0; font-size: 13px; }
+.site-info-facts dt { color: var(--muted); font-size: 11px; }
+.site-info-facts dd { margin: 1px 0 7px; }
 
 /* Weekly suggestions (ecology model) */
 .suggest {
@@ -263,7 +351,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   border: 0; background: none; padding: 12px 14px; font: inherit; color: inherit; flex: none;
 }
-.is-site .suggest:hover, .is-site .suggest:focus-within, .suggest.is-dragging { opacity: 1; }
+.is-site .suggest:hover, .is-site .suggest:focus-within, .suggest.is-dragging, .is-site .suggest.is-shown { opacity: 1; }   /* opened with the Melon button: full opacity */
 .is-site .timeline.is-collapsed { opacity: .75; }   /* closed bar chart */
 .is-site .timeline:hover, .is-site .timeline:focus-within { opacity: 1; }
 .suggest.is-dragging { box-shadow: 0 10px 30px rgba(0,0,0,.25); transition: none; }
@@ -275,8 +363,22 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   background: var(--accent);
   color: #fff; font-family: var(--font-display); font-weight: 700; font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,.4);
 }
-.chev { margin-left: auto; width: 9px; height: 9px; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(-135deg); transition: transform .25s; }
-.is-open > .suggest-head .chev { transform: rotate(45deg); }
+/* Melon logo (images/melon-logo.png, traced from the sketch) */
+.suggest-badge.melon-logo { width: 38px; height: 38px; border-radius: 0; background: none; object-fit: contain; }
+.suggest-close { margin-left: auto; width: 28px; height: 28px; border: 0; background: none; cursor: pointer;
+  font-size: 22px; line-height: 1; color: var(--ink); padding: 0; flex: none; }
+.suggest-close:hover, .suggest-close:focus-visible { color: #e5322d; }
+/* Melon panel only shows after the Melon logo in the banner is pressed */
+.is-site .suggest:not(.is-shown) { opacity: 0; visibility: hidden; pointer-events: none; }
+.suggest { transition: opacity .3s ease, visibility .3s, transform .4s ease; }
+/* Melon logo button in the banner, next to About: white circle, blue border, blue lines */
+.site-nav { align-items: center; }
+.melon-btn { margin-right: 10px; width: 60px; height: 60px; border-radius: 50%; background: #ffffff; border: 1.5px solid var(--accent);
+  padding: 0; display: grid; place-items: center; cursor: pointer; transition: opacity .6s ease, background-color .15s; }
+.melon-btn img { width: 49.4px; height: 49.4px; display: block; }   /* 30% bigger than the 38px panel logo */
+.melon-btn:hover, .melon-btn:focus-visible, .melon-btn[aria-expanded="true"] { background: #eef3ff; }
+.is-intro .melon-btn { cursor: default; }   /* does nothing until the map has loaded */
+.is-intro .melon-btn { opacity: .75; }
 .suggest-body { overflow-y: auto; padding: 0 12px 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .suggest:not(.is-open) .suggest-body { display: none; }
 .suggest h4, .key h4 {
@@ -317,9 +419,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .link-kind { margin: 12px 0 6px; font-size: 12px; font-weight: 700; color: var(--k); display: flex; align-items: center; gap: 6px; }
 .link-kind::before { content: ""; width: 16px; height: 3px; background: var(--k); }
 .link-kind span { color: var(--muted); font-weight: 400; }
-.melon-about { margin: 10px 0 4px; font-size: 12px; color: var(--muted); }
-.melon-about summary { cursor: pointer; color: var(--ink); }
-.melon-about p { margin: 6px 0 0; line-height: 1.5; }
+.melon-about { display: inline-block; margin: 10px 0 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.melon-about:hover, .melon-about:focus-visible { color: var(--ink); }
 .evidence { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
 .evidence p { margin: 4px 0; }
 .evidence-stats { margin: 4px 0 8px; padding-left: 16px; line-height: 1.6; }
@@ -333,8 +434,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .muted { color: var(--muted); }
 
 /* Key */
+/* Key and Options sit side by side, bottom left; both open upwards */
+.bottom-tabs { position: absolute; left: var(--edge); bottom: 108px; z-index: 6; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; zoom: var(--ui); }
+.bottom-tabs > * { pointer-events: auto; }
 .key {
-  position: absolute; left: var(--edge); bottom: 108px; z-index: 6; max-width: calc(100% - 2 * var(--edge));
+  position: relative; max-width: calc(100vw - 2 * var(--edge));
   background: var(--surface); border-radius: 0; box-shadow: 0 4px 20px rgba(0,0,0,.14);
 }
 .key-head {
@@ -419,6 +523,15 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   transition: opacity .4s ease, visibility .4s;
 }
 .is-overview .flag-prompt { opacity: 0; visibility: hidden; }
+/* × in the top right corner hides the tip for the rest of the visit */
+.flag-prompt { padding-right: 34px; }
+.flag-prompt-close {
+  position: absolute; top: 2px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; background: none;
+  font-size: 18px; line-height: 1; color: var(--ink); cursor: pointer; pointer-events: auto;
+}
+.flag-prompt-close:hover, .flag-prompt-close:focus-visible { color: #e5322d; }
+.flag-prompt:has(.flag-prompt-close:hover) { opacity: 1; }
+.prompt-dismissed .flag-prompt { opacity: 0; visibility: hidden; }
 @media (max-width: 1400px) { .flag-prompt { top: calc(var(--header-h) + 62px); left: var(--edge); transform: none; } }
 @media (max-width: 719px) { .flag-prompt { top: calc(var(--header-h) + 62px); right: 12px; white-space: normal; font-size: 13px; padding: 8px 12px; text-align: center; } }
 
@@ -455,18 +568,20 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 /* Phone layout for the site view */
 @media (max-width: 719px) {
-  .site-title { padding: 8px 12px; }
-  .site-title span { display: none; }
+  .site-info { width: 104px; height: 104px; }
+  .site-info.is-open { width: 300px; height: 300px; }
+  .site-info-toggle { font-size: 13px; }
   .back-btn { padding: 9px 14px; font-size: 14px; }
   .suggest { top: calc(var(--header-h) + 112px); left: 12px; right: 12px; width: auto; max-height: calc((100% - var(--header-h) - 112px - 170px) / 2); }
   .suggest-head { padding: 9px 12px; }
   .suggest-badge { width: 26px; height: 26px; font-size: 11px; }
+  .suggest-badge.melon-logo { width: 32px; height: 32px; }
   .timeline { grid-template-columns: 36px 1fr; gap: 10px; bottom: 20px; padding: 8px 12px 8px 8px; }
   .tl-play { width: 36px; height: 36px; }
   .tl-label { grid-column: 1 / -1; grid-row: 1; display: flex; gap: 8px; align-items: baseline; }
   .tl-label strong { display: inline; font-size: 14px; }
   .tl-track { height: 44px; }
-  .key { bottom: 148px; }
+  .bottom-tabs { bottom: 148px; }
   .key-body { width: 260px; max-height: 40vh; }
   .is-site .maplibregl-ctrl-bottom-right { display: none; }
   .bubble-content { width: 140px; }
@@ -494,5 +609,129 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 /* ---------- Overall size of the interface (--ui at the top) ----------
    The map and the oval stay the same size; everything on top of them is scaled. */
-.site-header, .site-bar, .flag-prompt, .suggest, .key, .timeline, .oval-prompt, .load-btn,
+.site-header, .site-bar, .back-btn, .date-circle, .flag-prompt, .suggest, .timeline, .oval-prompt, .load-btn, .login,
 .version, .home-btn, .map-credit, .maplibregl-ctrl-bottom-right, .flag .bubble, .text-page { zoom: var(--ui); }
+
+/* Space Mono everywhere, including buttons, inputs and the map's own controls */
+button, input, select, textarea, .maplibregl-map, .maplibregl-ctrl, .maplibregl-popup { font-family: var(--font-body); }
+
+/* Photo from the field app inside a flag's speech bubble */
+.bubble-photo { display: block; width: 100%; height: 100px; object-fit: cover; margin: 4px 0 6px; border: 1px solid #1a1a1a; }
+
+
+/* ---------- Melon page (Melon button on the start page) ---------- */
+.melon-page {
+  position: fixed; inset: 0; z-index: 900; overflow: hidden;
+  background: rgba(244, 242, 238, .55); -webkit-backdrop-filter: blur(6px) saturate(.7); backdrop-filter: blur(6px) saturate(.7);
+  opacity: 0; transition: opacity .45s ease;
+}
+.melon-page.is-in { opacity: 1; }
+.melon-page[hidden] { display: none; }
+.is-melon .oval-ring, .is-melon .oval-prompt, .is-melon .oval-tint { opacity: 0; visibility: hidden; }
+.is-melon .site-tag { visibility: hidden; }
+/* "Back to the map" in the top left, title slid right, as in a site */
+.is-overview.is-melon .back-btn { opacity: .5; visibility: visible; pointer-events: auto; transition: opacity .35s ease .15s, visibility 0s; }
+.is-overview.is-melon .back-btn:hover, .is-overview.is-melon .back-btn:focus-visible { opacity: 1; }
+.is-melon .brand { transform: translateX(var(--brand-shift, 200px)); }
+.is-melon .melon-btn { background: #eef3ff; }
+.melon-page-card {
+  zoom: var(--ui); position: absolute; width: min(620px, calc(100vw / var(--ui) - 32px)); overflow-y: auto; background: #ffffff; border: 1.5px solid var(--accent);
+  padding: 34px 40px 30px; font-family: var(--font-body); font-size: 15px; line-height: 1.6; color: var(--ink);
+  box-shadow: 0 10px 40px rgba(0,0,0,.12); transform: translate(-50%, calc(-50% + 10px)); transition: transform .45s ease;
+}
+.melon-page.is-in .melon-page-card { transform: translate(-50%, -50%); }   /* centred on the oval (js/app.js, placeMelonCard) */
+.melon-page-logo { display: block; width: 84px; height: 84px; margin: 0 auto 10px; }
+.melon-page-card h1 { margin: 0; text-align: center; font-size: 30px; font-weight: 400; color: var(--accent); }
+.melon-page-sub { margin: 2px 0 22px; text-align: center; color: var(--muted); font-size: 13px; }
+.melon-page-card h2 { margin: 26px 0 8px; font-size: 13px; font-weight: 400; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.melon-page-card ul, .melon-page-card ol { margin: 0; padding-left: 22px; }
+.melon-page-card li { margin: 4px 0; }
+.melon-page-card .k-sup { color: #1e9e4f; } .melon-page-card .k-reg { color: #2a6cff; } .melon-page-card .k-harm { color: #e5322d; }
+@media (max-width: 719px) { .melon-page-card { padding: 24px 20px; font-size: 14px; } }
+.version { transition: bottom .4s ease, opacity .3s ease; }
+.is-melon .version { opacity: 0; }   /* would sit on top of the Melon card */
+/* Melon page opened from inside a site: hide the site's own boxes behind it */
+.is-melon .site-bar, .is-melon .date-circle, .is-melon .suggest, .is-melon .timeline, .is-melon .key, .is-melon .flag-prompt { opacity: 0; visibility: hidden; pointer-events: none; }
+.is-site.is-melon .back-btn:hover, .is-site.is-melon .back-btn:focus-visible { opacity: 1; }
+.melon-page-card { position: relative; }
+.melon-page-close {
+  position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; padding: 0; border: 0; background: none;
+  font-size: 26px; line-height: 1; color: var(--ink); cursor: pointer;
+}
+.melon-page-close:hover, .melon-page-close:focus-visible { color: #e5322d; }
+.is-melon .site-nav { opacity: 0; visibility: hidden; pointer-events: none; }   /* no Melon / About buttons on the Melon page */
+
+/* Options tab */
+.options-body { width: 260px; padding-top: 10px; gap: 10px; }
+.options.is-open .options-body { display: grid; }   /* (closed: hidden, like the Key) */
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; cursor: pointer; }
+.opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.opt i { flex: none; width: 34px; height: 18px; border-radius: 9px; background: var(--line); position: relative; transition: background .2s; }
+.opt i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .2s; }
+.opt input:checked + i { background: var(--go); }
+.opt input:checked + i::after { transform: translateX(16px); }
+.opt input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt-reset { margin-top: 2px; border: 1.5px solid var(--ink); background: #fff; padding: 8px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.opt-reset:hover, .opt-reset:focus-visible { background: var(--ink); color: #fff; }
+.hide-date .date-circle { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* Focus mode (Options): only the oval and the timeline */
+.opt span em { display: block; font-style: normal; font-size: 11px; color: var(--muted); }
+.opt-focus { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.is-focus .oval-veil { background: #cfcdc8; opacity: 1; }   /* outside the oval: plain grey */
+.is-focus .site-header, .is-focus .back-btn, .is-focus .site-bar, .is-focus .date-circle, .is-focus .flag-prompt,
+.is-focus .suggest, .is-focus #key, .is-focus .version, .is-focus .home-btn, .is-focus .maplibregl-ctrl-bottom-right {
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+}
+.site-header, .version, .home-btn, .maplibregl-ctrl-bottom-right, .oval-veil { transition: opacity .4s ease, visibility .4s, background-color .4s ease; }
+.is-focus .options { opacity: .25; transition: opacity .3s ease; }   /* still there, so focus mode can be turned off */
+.is-focus .options:hover, .is-focus .options:focus-within { opacity: 1; }
+
+/* M2 (the small Melon panel in a site): plain black × in the top right */
+.suggest-close { width: 30px; height: 30px; border: 0; border-radius: 0; background: none; color: var(--ink);
+  font-size: 24px; line-height: 1; display: grid; place-items: center; }
+.suggest-close:hover, .suggest-close:focus-visible { color: #e5322d; background: none; }
+.suggest { z-index: 8; }   /* the open Melon panel sits in front of the date and "Site information" circles */
+/* M1 (the Melon page): plain black × in the top right, from the start page or a site */
+.melon-page-close { top: 12px; right: 14px; width: 34px; height: 34px; border: 0; border-radius: 0; background: none; color: var(--ink);
+  font-size: 28px; line-height: 1; display: grid; place-items: center; }
+.melon-page-close:hover, .melon-page-close:focus-visible { color: #e5322d; background: none; }
+
+/* M1 is the whole page: content straight on the blurred map (no box), the page scrolls */
+.melon-page { overflow-y: auto; background: rgba(244, 242, 238, .8); -webkit-backdrop-filter: blur(10px) saturate(.6); backdrop-filter: blur(10px) saturate(.6); }
+.melon-page-card {
+  position: static; width: auto; max-width: 680px; max-height: none !important; overflow: visible; margin: 0 auto;
+  padding: calc(var(--header-h) + 50px) 24px 80px; background: none; border: 0; box-shadow: none;
+  transform: translateY(12px);
+}
+.melon-page.is-in .melon-page-card { transform: none; }
+.melon-page-close { position: fixed; top: 22px; right: var(--edge); z-index: 2; zoom: var(--ui); }   /* top right of the page, where Melon/About usually are */
+.melon-page-card h1 { margin-bottom: 24px; }   /* (no subtitle under the title any more) */
+
+/* M1: wider, text in two columns (logo and title across the top) */
+.melon-page-card { max-width: 1180px; padding-left: 40px; padding-right: 40px; }
+/* left: what Melon is and why small · right: how it works */
+.m1-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 72px; }
+.m1-col + .m1-col { border-left: 1px solid var(--line); padding-left: 72px; margin-left: -36px; }
+.m1-cols { gap: 0 36px; }
+.melon-page-card h2 { margin-top: 0; padding-top: 4px; }
+.melon-page-card p { margin: 0 0 14px; }
+.melon-page-card ul { margin-bottom: 14px; }
+@media (max-width: 900px) { .melon-page-card { max-width: 680px; padding-left: 24px; padding-right: 24px; } .m1-cols { grid-template-columns: 1fr; } .m1-col + .m1-col { border-left: 0; padding-left: 0; margin-left: 0; margin-top: 20px; } }
+
+/* "Site information" circle: the site's name, then "Site information" */
+.site-info-toggle { gap: 4px; width: 118px; }
+.site-info-title { font-size: 14px; font-weight: 700; line-height: 1.2; }
+.site-info-label { font-size: 11px; color: var(--muted); }
+.site-info-chev { margin-top: 4px; }
+
+/* Enter page: the flag sheet repeated underneath the blurred, see-through map. Fades away after logging in. */
+.login-pattern {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;   /* under the map (the map is z-index 2) */
+  width: 100%; height: 100%;   /* drawn in js/app.js (loginPattern): flags move away from the mouse */
+  opacity: 0; transition: opacity .6s ease;
+}
+.is-login .login-pattern { opacity: .55; }   /* lower = fainter pattern, more map */
+/* the map sits on top, see-through, so the pattern shows from underneath */
+.page-app #map { transition: opacity .6s ease; }
+.is-login.page-app #map { opacity: .86; }   /* higher = more map, less pattern */

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f2ee">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mapping Ecologies">
+  <title>Mapping Ecologies Field</title>
+  <meta name="description" content="The self-builders' phone app: photograph a flag on site and record what you saw.">
+  <link rel="apple-touch-icon" href="../images/melon-logo-blue.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap">
+  <link rel="stylesheet" href="field.css">
+</head>
+<body>
+  <div class="phone" id="phone">
+
+    <!-- 1. My flags -->
+    <section class="screen is-active" id="s-list" aria-label="My flags">
+      <header class="bar">
+        <a class="brand" href="../index.html" title="Open the Mapping Ecologies map">Mapping Ecologies</a>
+        <img class="logo" src="../images/melon-logo-blue.png" alt="Melon">
+      </header>
+      <div class="scroll">
+        <h2 class="label" id="list-title">My flags</h2>
+        <div id="list"></div>
+      </div>
+      <footer class="foot">
+        <button type="button" class="go" id="new-btn">Photograph a flag</button>
+      </footer>
+    </section>
+
+    <!-- 2. Camera -->
+    <section class="screen camera" id="s-camera" aria-label="Camera">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="cam-ui">
+        <div class="cam-top">
+          <button type="button" class="chip" id="cam-cancel">Cancel</button>
+          <span class="chip">Fit the whole flag in the frame</span>
+        </div>
+        <div class="frame" aria-hidden="true"></div>
+        <div class="cam-bottom">
+          <label class="chip upload">Choose photo<input type="file" accept="image/*" id="file-input" hidden></label>
+          <button type="button" class="shutter" id="shutter" aria-label="Take photo"><span></span></button>
+          <span class="chip ghost" aria-hidden="true">Choose photo</span>
+        </div>
+        <p class="cam-msg" id="cam-msg" hidden></p>
+      </div>
+    </section>
+
+    <!-- 3. Confirm -->
+    <section class="screen" id="s-confirm" aria-label="Confirm flag">
+      <div class="scroll">
+        <img class="photo" id="photo" alt="Your photo">
+
+        <div class="melon" id="melon">
+          <img src="../images/melon-logo-blue.png" alt="">
+          <p id="melon-text">Melon is reading your photo…</p>
+        </div>
+
+        <h2 class="label">Flag</h2>
+        <div class="flags" id="flag-grid"></div>
+
+        <div id="species-wrap" hidden>
+          <h2 class="label">What is it? <small>(optional)</small></h2>
+          <div class="chips" id="species"></div>
+        </div>
+
+        <h2 class="label">What did you see?</h2>
+        <textarea id="notes" rows="4" placeholder="e.g. Two bumblebees on the willowherb by the north fence"></textarea>
+
+        <h2 class="label">Where and when</h2>
+        <div class="facts">
+          <p id="f-when"></p>
+          <p id="f-where"></p>
+          <p id="f-site"></p>
+        </div>
+        <div class="chips" id="sites"></div>
+      </div>
+      <footer class="foot row">
+        <button type="button" class="ghost-btn" id="retake">Retake</button>
+        <button type="button" class="go" id="save" disabled>Save flag</button>
+      </footer>
+    </section>
+
+    <!-- 4. Saved -->
+    <section class="screen centre" id="s-saved" aria-label="Saved">
+      <div class="saved">
+        <div class="saved-flag" id="saved-flag"></div>
+        <p class="saved-title">Flag saved</p>
+        <p class="saved-text" id="saved-text"></p>
+        <a class="go link" id="saved-map" href="../index.html">See it on the map</a>
+        <button type="button" class="ghost-btn" id="saved-done">Done</button>
+      </div>
+    </section>
+
+    <canvas id="canvas" hidden></canvas>
+  </div>
+
+  <script src="../js/field-store.js"></script>
+  <script src="field.js"></script>
+</body>
+</html>
