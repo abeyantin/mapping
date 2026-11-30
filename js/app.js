@@ -689,6 +689,7 @@
     $('timeline').classList.add('is-collapsed');   // each site starts with just the bar chart
     showMelon(false);
     showLek(false);
+    $('opt-plan-site').textContent = p.name;
     drawArches([]);
     $('site-name').textContent = 'Site ' + p.number;
     $('site-place').textContent = p.name;
@@ -1645,14 +1646,14 @@
   function lekKey() { return 'lek:site-' + sites[current].properties.number; }
   function lekList() { try { return JSON.parse(localStorage.getItem(lekKey())) || []; } catch (e) { return []; } }
   // Shrink the form just enough to fit inside the oval (no scrolling), down to 65% at most
-  function fitLek() {
-    const inner = $('lek-inner'), content = $('lek-content');
-    if (!body.classList.contains('is-lek')) return;
+  function fitLek(innerId = 'lek-inner', contentId = 'lek-content', cls = 'is-lek') {
+    const inner = $(innerId), content = $(contentId);
+    if (!body.classList.contains(cls)) return;
     content.style.zoom = 1;
     const room = inner.clientHeight - 12, need = content.scrollHeight;
     if (need > room) content.style.zoom = Math.max(0.65, room / need).toFixed(3);
   }
-  window.addEventListener('resize', fitLek);
+  window.addEventListener('resize', () => { fitLek(); fitLek('plan-inner', 'plan-content', 'is-plan'); });
   function showLek(on) {
     if (on && current === -1) return;
     const panel = $('lek-panel');
@@ -1665,7 +1666,7 @@
       $('lek-form').hidden = false; $('lek-thanks').hidden = true; $('lek-error').textContent = '';
       try { if (!$('lek-name').value) $('lek-name').value = sessionStorage.getItem('mapping-mln-name') || ''; } catch (e) {}
       $('lek-inner').scrollTop = 0;
-      requestAnimationFrame(fitLek);
+      requestAnimationFrame(() => fitLek());
       setTimeout(() => $('lek-text').focus({ preventScroll: true }), 350);
     } else if (!panel.hidden) {
       setTimeout(() => { if (!body.classList.contains('is-lek')) panel.hidden = true; }, 350);
@@ -1701,6 +1702,88 @@
     showLek.t = setTimeout(() => showLek(false), 2200);
   });
   document.querySelectorAll('.lek-chips button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+
+  // ---------------------------------------------------------------- weekly action plan
+  // Options → "View weekly action plan for <site>" opens a full page with an A4 sheet: the interventions
+  // Melon suggested for the week on the timeline that were actioned, in a grid with tick boxes, plus the
+  // challenged ones and space for notes. "Print" prints just the sheet. Decisions made in the Melon panel
+  // are used; PROTOTYPE: the others are simulated, steady for each site, week and intervention.
+  let planWeek = 0;
+  // Regular site-care tasks Melon adds to each week's plan (a few picked for each site and week, steady)
+  const PLAN_TASKS = [
+    ['Walk the site and place flags', 'Every new observation helps Melon see how the ecology is changing. Aim for at least one flag per self-builder.'],
+    ['Check the log and brash piles', 'Make sure the piles are still loose and dry underneath so hedgehogs, toads and beetles can use them.'],
+    ['Top up the shallow water dish', 'A shallow dish near the bramble gives birds, bees and hedgehogs water through dry spells.'],
+    ['Litter pick along the fence line', 'Plastic and wrappers caught in the fence trap small animals and leach into the soil.'],
+    ['Keep the access path clear', 'Trim back only what blocks the path; leave the rest of the growth for wildlife.'],
+    ['Look under the rubble slabs', 'Lift a few slabs carefully, note what is living underneath, then put them back exactly as they were.'],
+    ['Mark the bee patches before groundworks', 'Tape off the flowering patches bumblebees use so the site preparation crew works around them.'],
+    ['Photograph the site from the four corners', 'The same four photos each week build a clear before-and-after record for the council.'],
+    ['Collect seed from native plants', 'Save seed from willowherb and other natives to sow back once building is finished.'],
+    ['Check the knotweed boundary markers', 'Make sure no one cuts or moves knotweed: fragments spread it. Note any new shoots for Melon.'],
+    ['Leave one corner uncut', 'Long grass in an untouched corner gives cover for frogs and nesting insects.'],
+    ['Record the weather for the week', 'Rain and temperature help Melon explain changes in what is seen on site.'],
+  ];
+  function planExtras(site, week, n) {
+    let seed = (site * 7919 + week * 104729) % 2147483647 || 1;
+    const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const pool = PLAN_TASKS.slice(), out = [];
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+    return out.map(([title, text]) => ({ title, text, extra: true }));
+  }
+  function planDecision(site, week, title) {
+    let v = null;
+    try { v = localStorage.getItem('sg:' + site + '-' + week + '-' + title); } catch (e) {}
+    if (v) return { v, mine: true };
+    let h = 2166136261;
+    for (const ch of site + '|' + week + '|' + title) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    let seed = site * 9301 + 49297; seed = (seed * 233280 + 12345) % 2147483647;
+    const rate = 0.55 + seed / 2147483647 * 0.3;          // same lean as the Action / Challenge scale
+    return { v: ((h >>> 0) / 4294967296) < rate ? 'action' : 'challenge', mine: false };
+  }
+  function renderPlan() {
+    if (current === -1 || !weekly.length) return;
+    const p = sites[current].properties, site = p.number, weeks = weekly.length;
+    planWeek = Math.max(0, Math.min(weeks - 1, planWeek));
+    const ws = startDay + planWeek * 7, we = Math.min(ws + 6, endDay);
+    const r = Ecology.analyse(obs.filter(o => { const d = toDay(o.date); return d >= ws && d <= we; }), obs.filter(o => toDay(o.date) < ws));
+    const dates = fmt(ws, { day: 'numeric', month: 'short' }) + ' – ' + fmt(we, { day: 'numeric', month: 'short', year: 'numeric' });
+    $('plan-week-label').textContent = 'Week ' + (planWeek + 1) + ' · ' + dates;
+    $('plan-prev').disabled = planWeek === 0; $('plan-next').disabled = planWeek >= weeks - 1;
+    $('plan-site').textContent = p.name;
+    $('plan-meta').textContent = ['Week ' + (planWeek + 1) + ' of the self-build', dates, p.architect && 'Site architect: ' + p.architect, p.stage].filter(Boolean).join(' · ');
+    const items = r.suggestions.map(sg => ({ sg, d: planDecision(site, planWeek, sg.title) }));
+    const doneKey = sg => 'plan-done:' + site + '-' + planWeek + '-' + sg.title;
+    const isDone = sg => { try { return localStorage.getItem(doneKey(sg)) === '1'; } catch (e) { return false; } };
+    const acted = items.filter(x => x.d.v === 'action'), chal = items.filter(x => x.d.v === 'challenge');
+    planExtras(site, planWeek, 3 + (planWeek + site) % 2).forEach(sg => acted.push({ sg, d: { v: 'action', mine: false } }));   // + 3–4 regular tasks
+    const blanks = Math.max(2, 9 - acted.length);           // empty rows for tasks added by hand
+    $('plan-rows').innerHTML = acted.map(({ sg, d }, i) => `
+      <tr class="${isDone(sg) ? 'is-done' : ''}"><td class="c-done"><input type="checkbox" data-i="${i}" ${isDone(sg) ? 'checked' : ''} aria-label="Done: ${esc(sg.title)}"></td>
+        <td class="c-task"><strong>${esc(sg.title)}</strong></td><td class="c-why">${esc(sg.text)}</td><td class="c-who">${d.mine ? 'You' : ''}</td><td class="c-date"></td></tr>`).join('') +
+      '<tr class="is-blank"><td></td><td></td><td></td><td></td><td></td></tr>'.repeat(blanks);
+    $('plan-rows').querySelectorAll('input').forEach(cb => cb.addEventListener('change', () => {
+      const sg = acted[+cb.dataset.i].sg;
+      try { cb.checked ? localStorage.setItem(doneKey(sg), '1') : localStorage.removeItem(doneKey(sg)); } catch (e) {}
+      cb.closest('tr').classList.toggle('is-done', cb.checked);
+    }));
+    const why = sg => { try { return localStorage.getItem('sg:' + site + '-' + planWeek + '-' + sg.title + ':why') || ''; } catch (e) { return ''; } };
+    $('plan-challenged').innerHTML = chal.length ? `<h2>Challenged, not in this week's plan</h2><ul>${chal.map(({ sg }) =>
+      `<li>${esc(sg.title)}${why(sg) ? ` <span>&mdash; &ldquo;${esc(why(sg))}&rdquo;</span>` : ''}</li>`).join('')}</ul>` : '';
+    $('plan-foot').innerHTML = `<span>Suggested by Melon, Maryhill Living Network's community AI</span><span>Plan for the week of ${esc(fmt(ws, { day: 'numeric', month: 'short', year: 'numeric' }))}</span>`;
+  }
+  function openPlan() {
+    if (current === -1) return;
+    showLek(false); showMelon(false); closeFlag(); stopPlay();
+    planWeek = Math.floor(Number(range.value) / 7);        // the week on the timeline
+    renderPlan();
+    showMelonPage(true, 'plan-page');
+  }
+  $('opt-plan').addEventListener('click', openPlan);
+  $('plan-page-close').addEventListener('click', () => showMelonPage(false));
+  $('plan-prev').addEventListener('click', () => { planWeek--; renderPlan(); });
+  $('plan-next').addEventListener('click', () => { planWeek++; renderPlan(); });
+  $('plan-print').addEventListener('click', () => window.print());
 
   window.addEventListener('resize', lockToOverview);
 })();

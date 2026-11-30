@@ -67,6 +67,34 @@
     </section>
 
     <!-- ===== Melon page (from the Melon button on the start page) ===== -->
+    <!-- Weekly action plan: a full page with an A4 sheet that can be printed (js/app.js, openPlan / renderPlan) -->
+    <section class="melon-page plan-page" id="plan-page" aria-label="Weekly action plan" hidden>
+      <button type="button" class="melon-page-close" id="plan-page-close" aria-label="Close the action plan">&times;</button>
+      <div class="plan-toolbar">
+        <button type="button" id="plan-prev" aria-label="Previous week">&larr;</button>
+        <strong id="plan-week-label"></strong>
+        <button type="button" id="plan-next" aria-label="Next week">&rarr;</button>
+        <button type="button" class="plan-print" id="plan-print">Print</button>
+      </div>
+      <article class="a4" id="plan-sheet">
+        <header class="a4-head">
+          <div>
+            <p class="a4-kicker">Maryhill Living Network &middot; Weekly action plan</p>
+            <h1 id="plan-site"></h1>
+            <p class="a4-meta" id="plan-meta"></p>
+          </div>
+          <img class="a4-logo" src="images/melon-logo-blue.png" alt="Melon">
+        </header>
+        <table class="a4-grid">
+          <thead><tr><th class="c-done">Done</th><th class="c-task">Task</th><th class="c-why">Why (Melon)</th><th class="c-who">Who</th><th class="c-date">Date</th></tr></thead>
+          <tbody id="plan-rows"></tbody>
+        </table>
+        <section class="a4-challenged" id="plan-challenged"></section>
+        <section class="a4-notes"><h2>Notes</h2><div class="a4-paper"></div></section>
+        <footer class="a4-foot" id="plan-foot"></footer>
+      </article>
+    </section>
+
     <section class="melon-page" id="melon-page" aria-label="Melon, the community AI" hidden>
       <button type="button" class="melon-page-close" id="melon-page-close" aria-label="Close the Melon page">&times;</button>
       <div class="melon-page-card" id="melon-page-card">
@@ -183,6 +211,7 @@
           <label class="opt"><span>Neat patterns <em>shapes in tidy rows instead of scattered</em></span><input type="checkbox" id="opt-neat"><i aria-hidden="true"></i></label>
           <label class="opt"><span>Map textures</span><input type="checkbox" id="opt-textures" checked><i aria-hidden="true"></i></label>
           <label class="opt"><span>3D buildings</span><input type="checkbox" id="opt-3d" checked><i aria-hidden="true"></i></label>
+          <button type="button" class="opt-reset opt-plan" id="opt-plan">View weekly action plan for <span id="opt-plan-site">this site</span></button>
         </div>
       </div>
     </div>
