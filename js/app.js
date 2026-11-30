@@ -1641,14 +1641,18 @@
   // ---------------------------------------------------------------- local ecological knowledge
   // The "Submit local ecological knowledge" circle (under "Site information") opens a form inside the oval.
   // The timeline, Key, Options and Melon logo step aside while it's open. Submissions are kept in this
-  // browser for each site (prototype) and listed under the form.
+  // browser for each site (prototype).
   function lekKey() { return 'lek:site-' + sites[current].properties.number; }
   function lekList() { try { return JSON.parse(localStorage.getItem(lekKey())) || []; } catch (e) { return []; } }
-  function renderLekPast() {
-    const list = lekList();
-    $('lek-past').innerHTML = list.length ? `<h3>Shared about this site (${list.length})</h3><ul>${list.slice().reverse().map(k =>
-      `<li>${esc(k.text)}<small>${esc([k.topics.join(', '), k.source, k.when, k.name, fmt(toDay(k.date), { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul>` : '';
+  // Shrink the form just enough to fit inside the oval (no scrolling), down to 65% at most
+  function fitLek() {
+    const inner = $('lek-inner'), content = $('lek-content');
+    if (!body.classList.contains('is-lek')) return;
+    content.style.zoom = 1;
+    const room = inner.clientHeight - 12, need = content.scrollHeight;
+    if (need > room) content.style.zoom = Math.max(0.65, room / need).toFixed(3);
   }
+  window.addEventListener('resize', fitLek);
   function showLek(on) {
     if (on && current === -1) return;
     const panel = $('lek-panel');
@@ -1660,8 +1664,8 @@
       $('lek-site').textContent = sites[current].properties.name;
       $('lek-form').hidden = false; $('lek-thanks').hidden = true; $('lek-error').textContent = '';
       try { if (!$('lek-name').value) $('lek-name').value = sessionStorage.getItem('mapping-mln-name') || ''; } catch (e) {}
-      renderLekPast();
       $('lek-inner').scrollTop = 0;
+      requestAnimationFrame(fitLek);
       setTimeout(() => $('lek-text').focus({ preventScroll: true }), 350);
     } else if (!panel.hidden) {
       setTimeout(() => { if (!body.classList.contains('is-lek')) panel.hidden = true; }, 350);
@@ -1690,7 +1694,7 @@
     $('lek-thanks').innerHTML = 'Thank you. Your knowledge has been added to ' + esc(sites[current].properties.name) +
       '. <em>Melon: &ldquo;I&rsquo;ll read this alongside the flags and take it into account in next week&rsquo;s suggestions.&rdquo;</em>';
     $('lek-thanks').hidden = false;
-    renderLekPast();
+    fitLek();
     $('lek-inner').scrollTo({ top: 0, behavior: 'smooth' });
     // then back to the site view after a moment, so the thank-you can be read
     clearTimeout(showLek.t);

@@ -880,10 +880,6 @@ button, input, select, textarea, .maplibregl-map, .maplibregl-ctrl, .maplibregl-
 .lek-submit { font: 15px var(--font-display); background: #fff; color: var(--go); border: 1.5px solid var(--go); padding: 10px 16px; cursor: pointer; }
 .lek-submit:hover, .lek-submit:focus-visible { background: var(--go); color: #fff; }
 .lek-thanks { margin: 0 0 12px; padding: 10px 12px; border: 1.5px solid var(--go); background: #f3faf5; }
-.lek-past h3 { margin: 16px 0 6px; font: 400 11px var(--font-display); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; border-top: 1px solid var(--line); padding-top: 12px; }
-.lek-past ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.lek-past li { border-left: 3px solid var(--go); padding: 2px 0 2px 10px; }
-.lek-past li small { display: block; color: var(--muted); font-size: 11px; }
 @media (max-width: 719px) { .lek-panel { width: calc(100% - 24px); } .lek-row { flex-direction: column; gap: 0; } }
 /* LEK fills the whole oval: an oval panel exactly over the blue ring, with the form in a scrolling area that fits inside it */
 .lek-panel { width: var(--oval-w, 800px); height: var(--oval-h, 500px); max-height: none; overflow: hidden; padding: 0;
@@ -891,7 +887,7 @@ button, input, select, textarea, .maplibregl-map, .maplibregl-ctrl, .maplibregl-
 .lek-inner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 70%; height: 80%; overflow-y: auto; padding: 4px 8px 12px; scrollbar-width: thin; }
 .lek-inner h2, .lek-site, .lek-inner > .lek-intro { text-align: center; }
-.lek-close { top: 9%; right: 21%; z-index: 1; }
+.lek-close { top: 11%; right: 25%; z-index: 1; }
 @media (max-width: 719px) { .lek-panel { width: var(--oval-w); } .lek-inner { width: 74%; height: 82%; } }
 .lek-inner { scrollbar-width: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 40px), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 40px), transparent 100%); padding-bottom: 40px; }
@@ -904,3 +900,16 @@ button, input, select, textarea, .maplibregl-map, .maplibregl-ctrl, .maplibregl-
 .lek-btn { opacity: 0; visibility: hidden; pointer-events: none; }
 .is-site .lek-btn { opacity: 1; visibility: visible; pointer-events: auto; }
 .is-melon .lek-btn, .is-focus .lek-btn { opacity: 0; visibility: hidden; pointer-events: none; }
+.lek-submit { display: block; margin: 4px auto 0; }   /* centred */
+.lek-error { text-align: center; }
+/* the form sits in the middle of the oval, top to bottom; js/app.js (fitLek) shrinks it a little if needed so it fits */
+.lek-inner { display: flex; flex-direction: column; width: 76%; height: 84%; padding: 6px 8px; -webkit-mask-image: none; mask-image: none; }
+.lek-content { margin: auto 0; }
+.lek-intro { font-size: 12.5px; margin-bottom: 10px; }
+.lek-chips { margin-bottom: 8px; justify-content: center; }
+.lek-chips legend { width: 100%; text-align: center; }
+.lek-field { margin-bottom: 8px; }
+.lek-panel h2 { font-size: 19px; }
+.lek-content h2, .lek-content .lek-site, .lek-content .lek-intro, .lek-content .lek-field { text-align: center; }
+.lek-content .lek-field textarea, .lek-content .lek-field input { text-align: left; }
+.lek-content .lek-intro { max-width: 560px; margin-left: auto; margin-right: auto; }

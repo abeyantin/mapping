@@ -125,10 +125,10 @@
 
     <section class="lek-panel" id="lek-panel" aria-label="Submit local ecological knowledge" hidden>
       <button type="button" class="lek-close" id="lek-close" aria-label="Close">&times;</button>
-      <div class="lek-inner" id="lek-inner">
+      <div class="lek-inner" id="lek-inner"><div class="lek-content" id="lek-content">
       <h2>Local ecological knowledge</h2>
       <p class="lek-site" id="lek-site"></p>
-      <p class="lek-intro">Share what you know about this place: what used to grow or live here, how the land has been used, where water gathers, the stories people tell about it. Melon reads every submission alongside the self-builders&rsquo; flags.</p>
+      <p class="lek-intro">Share what you know about this place: what used to grow or live here, how the land has been used, where water gathers, the stories people tell about it. Local ecological knowledge submissions will be used to further develop the MLN AI model.</p>
       <p class="lek-thanks" id="lek-thanks" hidden></p>
       <form id="lek-form">
         <fieldset class="lek-chips" id="lek-topics"><legend>What is it about?</legend>
@@ -140,7 +140,7 @@
           <button type="button" data-v="Other">Other</button>
         </fieldset>
         <label class="lek-field">What do you know?
-          <textarea id="lek-text" rows="4" required placeholder="e.g. There used to be a pond at the north end where we caught newts in the 80s. It was filled in when the gasworks closed."></textarea></label>
+          <textarea id="lek-text" rows="3" required placeholder="e.g. There used to be a pond at the north end where we caught newts in the 80s. It was filled in when the gasworks closed."></textarea></label>
         <fieldset class="lek-chips lek-one" id="lek-source"><legend>How do you know this?</legend>
           <button type="button" data-v="I&#39;ve seen it myself">I&rsquo;ve seen it myself</button>
           <button type="button" data-v="Passed down to me">Passed down to me</button>
@@ -154,8 +154,7 @@
         <p class="lek-error" id="lek-error" aria-live="polite"></p>
         <button type="submit" class="lek-submit">Submit to Melon</button>
       </form>
-      <div class="lek-past" id="lek-past"></div>
-      </div>
+      </div></div>
     </section>
 
     <!-- "Click on a flag" tip: a tear-drop that js/app.js moves above one random flag in the open site -->
