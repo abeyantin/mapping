@@ -152,7 +152,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .oval-prompt {
   position: absolute; left: 50%; top: calc(14% + 31.05px); z-index: 5;   /* same top as the oval */ margin: 0;
   --prompt-y: -16px; transform: translate(-50%, calc(-100% + var(--prompt-y))); transform-origin: 50% 100%;
-  background: #ffffff; color: var(--go); border: 1.5px solid var(--go); padding: 10px 18px; border-radius: 0; opacity: .6;
+  background: #ffffff; color: var(--go); border: 1.5px solid var(--go); padding: 10px 18px; border-radius: 0; opacity: 1;
   font-family: var(--font-display); font-size: 15px; font-weight: 500; white-space: nowrap;
   box-shadow: 0 4px 16px rgba(0,0,0,.15);
 }
@@ -193,7 +193,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 /* Hover tint inside the oval (colour + strength set in js/app.js); fades in/out */
 .oval-tint { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s cubic-bezier(.4,0,.2,1), background-color .9s cubic-bezier(.4,0,.2,1); }   /* slow, soft fade in and out */
 .is-site .oval-tint { display: none; }
-.is-site .site-tag { display: none; }
+/* In a site: the other sites' labels stay, in front of the white outside the oval, so you can jump straight to another site.
+   The open site's own label is hidden. */
+.is-site .site-tag { opacity: .9; }
+.is-site .maplibregl-marker:has(> .site-tag), .is-site .site-tag.maplibregl-marker { z-index: 1050; }
+.is-site .site-tag.is-current { display: none; }
 
 /* ---------- Intro when the map page loads (timings in js/app.js, INTRO) ---------- */
 .map-hidden .maplibregl-canvas { opacity: 0; }
@@ -260,9 +264,15 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
   box-shadow: 0 4px 16px rgba(0,0,0,.12); opacity: .9; transition: opacity .15s, background-color .15s, color .15s;
 }
 .login-option:hover, .login-option:focus-visible { opacity: 1; background: var(--accent); color: #ffffff; }
+/* "Who are you?" buttons in the flag colours: orange (flying insect), green (plant), blue (environmental) */
+.login-options .login-option[data-role="self-builder"] { --flag: #f79420; }
+.login-options .login-option[data-role="council"]      { --flag: #00a651; }
+.login-options .login-option[data-role="explorer"]     { --flag: #00aeef; }
+.login-options .login-option { color: var(--flag); border-color: var(--flag); }
+.login-options .login-option:hover, .login-options .login-option:focus-visible { background: var(--flag); color: #ffffff; }
 /* "Click on a self-build site to enter": hidden during the intro, fades in quickly halfway through the site boxes */
 .is-intro .oval-prompt { opacity: 0; visibility: hidden; transition: none; }
-.is-intro.prompt-show .oval-prompt { opacity: .6; visibility: visible; transition: opacity 1.2s ease; }   /* fades in with the sites (= INTRO.sites) */
+.is-intro.prompt-show .oval-prompt { opacity: 1; visibility: visible; transition: opacity 1.2s ease; }   /* fades in with the sites (= INTRO.sites) */
 
 
 /* ---------- Site view ---------- */
@@ -280,7 +290,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .back-btn {
   font-family: var(--font-display); font-size: 15px; font-weight: 500; cursor: pointer;
   background: #ffffff; color: var(--go); border: 0; border-radius: 0; padding: 10px 16px;
-  box-shadow: 0 4px 16px rgba(0,0,0,.18); opacity: .5; transition: opacity .2s ease;
+  box-shadow: 0 4px 16px rgba(0,0,0,.18); opacity: 1; transition: opacity .2s ease;
 }
 .is-site .back-btn:hover, .is-site .back-btn:focus-visible { opacity: 1; transition: opacity .2s ease; }
 /* In a site: "Back to the map" sits where Mapping Ecologies was, and the title slides right
@@ -340,7 +350,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 
 /* Weekly suggestions (ecology model) */
 .suggest {
-  position: absolute; top: calc(var(--header-h) + 12px); right: var(--edge); width: 300px; z-index: 6;
+  position: absolute; top: calc(var(--header-h) + 12px); right: var(--edge); width: 405px; z-index: 6;
   opacity: .5;   /* 50% until hovered */
   border: 1.5px solid #e5322d;   /* red border */
   max-height: calc((100% - var(--header-h) - 12px - 108px) / 2); display: flex; flex-direction: column;
@@ -375,7 +385,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .site-nav { align-items: center; }
 .melon-btn { margin-right: 10px; width: 60px; height: 60px; border-radius: 50%; background: #ffffff; border: 1.5px solid var(--accent);
   padding: 0; display: grid; place-items: center; cursor: pointer; transition: opacity .6s ease, background-color .15s; }
-.melon-btn img { width: 49.4px; height: 49.4px; display: block; }   /* 30% bigger than the 38px panel logo */
+/* Melon logo: twice the size, centred across the page, halfway between the top of the page and the oval
+   (--melon-y is measured in js/app.js, updateOvalMask) */
+.melon-btn { position: absolute; left: 50%; top: var(--melon-y, 79.4px); transform: translate(-50%, -50%); margin: 0;
+  width: 120px; height: 120px; transition: opacity .6s ease, background-color .15s, top .4s ease; }
+.melon-btn img { width: 98.8px; height: 98.8px; display: block; }
 .melon-btn:hover, .melon-btn:focus-visible, .melon-btn[aria-expanded="true"] { background: #eef3ff; }
 .is-intro .melon-btn { cursor: default; }   /* does nothing until the map has loaded */
 .is-intro .melon-btn { opacity: .75; }
@@ -419,7 +433,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .link-kind { margin: 12px 0 6px; font-size: 12px; font-weight: 700; color: var(--k); display: flex; align-items: center; gap: 6px; }
 .link-kind::before { content: ""; width: 16px; height: 3px; background: var(--k); }
 .link-kind span { color: var(--muted); font-weight: 400; }
-.melon-about { display: inline-block; margin: 10px 0 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.melon-about { display: inline-block; margin: 10px 0 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; color: var(--accent); cursor: pointer; text-align: left; line-height: 1.45; text-decoration: underline; text-underline-offset: 3px; }
 .melon-about:hover, .melon-about:focus-visible { color: var(--ink); }
 .evidence { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
 .evidence p { margin: 4px 0; }
@@ -484,6 +498,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .tl-bars { position: absolute; left: 8px; right: 8px; top: 0; bottom: 22px; display: flex; align-items: flex-end; gap: 1px; }
 .tl-bars span { flex: 1; min-height: 2px; background: #c9d8ff; border-radius: 0; }
 .tl-bars span.is-now { background: var(--accent); }
+.tl-bars span { position: relative; transition: background-color .15s; }
+.tl-bars span:hover { background: #8fb0ff; }
+.tl-bars span.is-now:hover { background: var(--accent); }
+/* bigger click area: each week's block can be clicked anywhere in its column, not just on the bar */
+.tl-bars span::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30px; }
 /* Collapsed (default): only the bar chart shows, in the same place; click it to open the rest.
    Click the bar chart again, or anywhere else, to close. --tl-fade = fade time. */
 .timeline { --tl-fade: .75s;   /* fade-in time */
@@ -514,27 +533,22 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .is-overview .maplibregl-ctrl-bottom-right { display: none; }   /* start page: map is fixed */   /* inside a site, zoom out with "Back to the map" */
 .is-site .map-credit { bottom: 4px; }
 
-/* "Click on a flag" box (site view) */
-.flag-prompt {
-  position: absolute; top: calc(var(--header-h) + 12px); left: 50%; transform: translateX(-50%); z-index: 6; margin: 0;
-  background: #ffffff; color: var(--go); padding: 10px 16px; font-family: var(--font-display); font-size: 14px;
-  white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,.15); pointer-events: none; opacity: .5;
-  border: 1.5px dashed #000000;
-  transition: opacity .4s ease, visibility .4s;
-}
-.is-overview .flag-prompt { opacity: 0; visibility: hidden; }
-/* × in the top right corner hides the tip for the rest of the visit */
-.flag-prompt { padding-right: 34px; }
+/* "Click on a flag" tip (site view): a tear-drop above one random flag (js/app.js, placeFlagHint).
+   Shape from js/teardrop.js, like the observation bubbles, but dashed with green text. */
+.flag-prompt { display: none; position: absolute; bottom: 100%; pointer-events: none; filter: drop-shadow(0 3px 6px rgba(0,0,0,.15)); }
+.flag > .flag-prompt { display: block; }
+.flag-prompt { transition: opacity .6s ease; }
+.flag-prompt.is-fading { opacity: 0; }   /* fades out once any flag has been clicked (or the × pressed) */
+.flag:has(> .flag-prompt) { z-index: 400 !important; opacity: 1 !important; }   /* in front of the other flags */
+.flag-prompt .bubble-shape .drop { fill: #ffffff; stroke: #000000; stroke-dasharray: 4 3; }
+.flag-prompt .bubble-shape .stem { stroke: #000000; stroke-dasharray: 3 3; }
+.flag-prompt-text { position: absolute; width: 118px; margin: 0; text-align: center; color: var(--go); font: 13px/1.35 var(--font-display); }
 .flag-prompt-close {
-  position: absolute; top: 2px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; background: none;
+  position: absolute; width: 22px; height: 22px; padding: 0; border: 0; background: none;
   font-size: 18px; line-height: 1; color: var(--ink); cursor: pointer; pointer-events: auto;
 }
 .flag-prompt-close:hover, .flag-prompt-close:focus-visible { color: #e5322d; }
-.flag-prompt:has(.flag-prompt-close:hover) { opacity: 1; }
-.prompt-dismissed .flag-prompt { opacity: 0; visibility: hidden; }
-@media (max-width: 1400px) { .flag-prompt { top: calc(var(--header-h) + 62px); left: var(--edge); transform: none; } }
-@media (max-width: 719px) { .flag-prompt { top: calc(var(--header-h) + 62px); right: 12px; white-space: normal; font-size: 13px; padding: 8px 12px; text-align: center; } }
-
+.is-overview .flag-prompt, .prompt-dismissed .flag-prompt { display: none !important; }
 
 /* Flags + speech bubbles */
 .flag { transition: opacity .3s ease; }
@@ -630,7 +644,7 @@ button, input, select, textarea, .maplibregl-map, .maplibregl-ctrl, .maplibregl-
 .is-melon .oval-ring, .is-melon .oval-prompt, .is-melon .oval-tint { opacity: 0; visibility: hidden; }
 .is-melon .site-tag { visibility: hidden; }
 /* "Back to the map" in the top left, title slid right, as in a site */
-.is-overview.is-melon .back-btn { opacity: .5; visibility: visible; pointer-events: auto; transition: opacity .35s ease .15s, visibility 0s; }
+.is-overview.is-melon .back-btn { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .35s ease .15s, visibility 0s; }
 .is-overview.is-melon .back-btn:hover, .is-overview.is-melon .back-btn:focus-visible { opacity: 1; }
 .is-melon .brand { transform: translateX(var(--brand-shift, 200px)); }
 .is-melon .melon-btn { background: #eef3ff; }
@@ -709,15 +723,17 @@ button, input, select, textarea, .maplibregl-map, .maplibregl-ctrl, .maplibregl-
 .melon-page-card h1 { margin-bottom: 24px; }   /* (no subtitle under the title any more) */
 
 /* M1: wider, text in two columns (logo and title across the top) */
-.melon-page-card { max-width: 1180px; padding-left: 40px; padding-right: 40px; }
+.melon-page-card { max-width: 1440px; padding-left: 40px; padding-right: 40px; }
 /* left: what Melon is and why small · right: how it works */
 .m1-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 72px; }
-.m1-col + .m1-col { border-left: 1px solid var(--line); padding-left: 72px; margin-left: -36px; }
-.m1-cols { gap: 0 36px; }
+/* divider exactly half-way between the two columns */
+.m1-cols { position: relative; }
+.m1-cols::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--line); }
+.m1-cols { gap: 0 72px; }
 .melon-page-card h2 { margin-top: 0; padding-top: 4px; }
 .melon-page-card p { margin: 0 0 14px; }
 .melon-page-card ul { margin-bottom: 14px; }
-@media (max-width: 900px) { .melon-page-card { max-width: 680px; padding-left: 24px; padding-right: 24px; } .m1-cols { grid-template-columns: 1fr; } .m1-col + .m1-col { border-left: 0; padding-left: 0; margin-left: 0; margin-top: 20px; } }
+@media (max-width: 900px) { .melon-page-card { max-width: 680px; padding-left: 24px; padding-right: 24px; } .m1-cols { grid-template-columns: 1fr; } .m1-cols::before { display: none; } .m1-col + .m1-col { margin-top: 20px; } }
 
 /* "Site information" circle: the site's name, then "Site information" */
 .site-info-toggle { gap: 4px; width: 118px; }
@@ -732,6 +748,7 @@ button, input, select, textarea, .maplibregl-map, .maplibregl-ctrl, .maplibregl-
   opacity: 0; transition: opacity .6s ease;
 }
 .is-login .login-pattern { opacity: .35; }   /* lower = fainter pattern, more map */
+.login-pattern { filter: saturate(.58); }   /* softer flag colours (1 = full colour, 0 = grey) */
 /* the map sits on top, see-through, so the pattern shows from underneath */
 .page-app #map { transition: opacity .6s ease; }
 .is-login.page-app #map { mix-blend-mode: multiply; }   /* the map blends with the flags underneath: both show at full strength */
@@ -741,7 +758,149 @@ button, input, select, textarea, .maplibregl-map, .maplibregl-ctrl, .maplibregl-
 .about-statement { column-span: all; margin: 34px auto 0 !important; max-width: 760px; text-align: center; font-size: 19px; line-height: 1.55; color: var(--accent); border-top: 1px solid var(--line); padding-top: 28px; }
 .about-credits { margin: 46px 0 0 !important; font-size: 11px; color: var(--muted); text-align: center; }
 .is-about .site-nav { opacity: 0; visibility: hidden; pointer-events: none; }
-/* M1 and About: a soft band pinned to the top of the page, so scrolled text fades out under the top buttons */
-.melon-page::before { content: ""; display: block; position: sticky; top: 0; z-index: 1; height: 128px; margin-bottom: -128px; pointer-events: none;
-  background: linear-gradient(to bottom, rgba(244,242,238,.98) 60%, rgba(244,242,238,0)); }
 .login .login-btn, .login-option { opacity: 1; }   /* solid, so the flag pattern never shows through */
+
+/* "Click on a self-build site to enter": just below the oval, centred */
+.oval-prompt { top: auto; bottom: calc(14% + 8.95px); transform: translate(-50%, calc(100% + 58px)); transform-origin: 50% 0; }
+@media (max-width: 719px) { .oval-prompt { top: auto; bottom: calc(12% + 9.95px); transform: translate(-50%, calc(100% + 42px)); } }
+/* "Click on a self-build site to enter" gives a little bounce every few seconds (paused while hovered) */
+.oval-prompt { animation: prompt-bounce 4.5s ease-in-out 2s infinite; }
+.oval-prompt:hover { animation-play-state: paused; }
+@keyframes prompt-bounce {
+  0%, 76%, 100% { translate: 0 0; }
+  82% { translate: 0 -14px; }
+  88% { translate: 0 0; }
+  93% { translate: 0 -6px; }
+}
+/* Melon logo: the sharp points and round blobs slowly push in and out and change shape.
+   js/app.js (melonWarp) draws the logo onto a canvas in the button and bends it; the <img> is hidden then. */
+.melon-btn canvas { display: block; width: 109.8px; height: 109.8px; pointer-events: none; }
+.melon-btn.is-warping img { display: none; }
+@media (prefers-reduced-motion: reduce) { .oval-prompt { animation: none; } }
+/* An open observation (and the "Click on a flag" tip) sits in front of the oval border and the white outside it */
+.flag.is-open, .flag:has(> .flag-prompt) { z-index: 1100 !important; }
+/* Melon button: soft shadow like the other boxes, a bit deeper on hover */
+.melon-btn { box-shadow: 0 4px 16px rgba(0,0,0,.15); transition: opacity .6s ease, background-color .15s, top .4s ease, box-shadow .2s ease; }
+.melon-btn:hover, .melon-btn:focus-visible { box-shadow: 0 8px 24px rgba(0,0,0,.22); }
+.is-intro .melon-btn:hover { box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+/* Site view: sideways tear-drop coming out of the Melon logo (js/app.js, placeMelonTip).
+   Starts just right of the logo, its stem level with the logo's middle. */
+.melon-tip { position: absolute; left: calc(50% + 62px); top: calc(var(--melon-y, 79.4px) - var(--tip-y, 40px));
+  padding: 0; border: 0; background: none; cursor: pointer; text-align: center;
+  filter: drop-shadow(0 3px 6px rgba(0,0,0,.15)); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .4s ease, visibility .4s, top .4s ease; }
+.melon-tip-shape { position: absolute; left: 0; top: 0; overflow: visible;
+  transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
+.melon-tip-shape .drop { fill: #ffffff; stroke: #000000; stroke-width: 1.5; stroke-linejoin: round; stroke-dasharray: 4 3; }   /* same as the "Click on a flag" tip */
+.melon-tip-shape .stem { fill: none; stroke: #000000; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 3 3; }
+.melon-tip-text { position: absolute; width: 160px; color: var(--go); font: 12px/1.4 var(--font-display); }
+.melon-tip:hover .drop { fill: #f3faf5; }
+.is-site .melon-tip { opacity: 1; visibility: visible; pointer-events: auto; }
+/* not while the Melon panel or a full page is open, or in focus mode */
+.is-site:has(#suggest.is-shown) .melon-tip, .is-melon .melon-tip, .is-focus .melon-tip { opacity: 0; visibility: hidden; pointer-events: none; }
+.melon-tip-close { position: absolute; width: 22px; height: 22px; padding: 0; border: 0; background: none;
+  font-size: 18px; line-height: 1; color: var(--ink); cursor: pointer; }
+.melon-tip-close:hover, .melon-tip-close:focus-visible { color: #e5322d; }
+.melon-tip-dismissed .melon-tip { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+
+
+/* M1: Action ↔ Challenge scale under the Melon text (js/app.js, renderM1Scale) */
+.melon-scale { margin: 12px 0 6px; padding: 12px 0 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ms-title { margin: 0 0 12px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.ms-line { display: flex; align-items: center; gap: 10px; font: 13px var(--font-display); }
+.ms-end { flex: none; }
+.ms-track { position: relative; flex: 1; height: 22px; }
+.ms-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid var(--ink); }
+.ms-track::after { content: ""; position: absolute; left: 50%; top: 6px; bottom: 6px; border-left: 1px solid var(--muted); }   /* half-way mark */
+.ms-dot { position: absolute; top: 50%; width: 20px; height: 20px; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff;
+  transform: translate(-50%, -50%); transition: left .5s ease; z-index: 1; }
+.ms-figures { margin: 10px 0 0; font-size: 12px; text-align: center; }
+.ms-figures span { color: var(--muted); }
+/* on M1 the scale is wider, centred and larger */
+.m1-scale { max-width: 1000px; margin: 34px auto 0; padding: 18px 0 16px; }
+/* pinned to the bottom of the screen while the page scrolls, on the page's own background */
+.m1-scale { position: sticky; bottom: 0; z-index: 2; border-bottom: 0; background: #f4f2ee;
+  box-shadow: 0 -24px 24px -8px #f4f2ee; }
+.m1-scale .ms-title { text-align: center; font-size: 16px; margin-bottom: 20px; }
+.m1-scale .ms-line { font-size: 24px; gap: 22px; }
+.m1-scale .ms-track { height: 48px; }
+.m1-scale .ms-track::before { border-top-width: 2px; }
+.m1-scale .ms-track::after { top: 10px; bottom: 10px; }
+.m1-scale .ms-dot { width: 42px; height: 42px; border-width: 2px; }
+.m1-scale .ms-figures { font-size: 19px; margin-top: 18px; }
+.m1-scale .ms-figures span { display: block; font-size: 14px; margin-top: 4px; }
+/* M1 scale in the flag colours: green (plant flag) for Action, through yellow (bird flag), to red (human flag) for Challenge */
+.m1-scale { --act: #00a651; --chal: #ed1c24; }
+.m1-scale .ms-track::before { border-top: 0; top: calc(50% - 5px); height: 10px; border-radius: 5px;
+  background: linear-gradient(90deg, var(--act), #f5c400 50%, var(--chal)); }
+.m1-scale .ms-track::after { border-left: 2px solid #ffffff; top: 14px; bottom: 14px; z-index: 0; }
+.m1-scale .ms-end:first-child { color: var(--act); }
+.m1-scale .ms-end:last-child { color: var(--chal); }
+.m1-scale .ms-dot { background: var(--dot, #fff); border: 4px solid #ffffff; box-shadow: 0 0 0 2px var(--ink), 0 4px 14px rgba(0,0,0,.2); }
+.m1-scale .ms-figures b:first-of-type { color: var(--act); }
+.m1-scale .ms-figures b:last-of-type { color: var(--chal); }
+
+/* Site view: date and time in a box next to About, same look as About */
+.date-box { font-family: var(--font-display); font-size: 15px; color: var(--accent); background: #ffffff; border: 1.5px solid var(--accent);
+  padding: 7px 12px; white-space: nowrap; transition: opacity .4s ease, visibility .4s; }
+.date-box-sep { color: var(--muted); }
+.is-overview .date-box, .is-intro .date-box, .is-login .date-box, .is-melon .date-box, .hide-date .date-box { opacity: 0; visibility: hidden; }
+.is-overview .date-box { display: none; }   /* no gap left next to About on the start page */
+
+/* ---------- Local ecological knowledge (site view) ---------- */
+.site-bar { flex-direction: column; align-items: flex-end; }
+/* while it's open: no timeline, key, options, Melon logo or Melon panel; flags fade back */
+.is-lek .timeline, .is-lek .bottom-tabs, .is-lek .melon-btn, .is-lek .melon-tip, .is-lek .suggest, .is-lek .flag-prompt
+  { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+.is-lek .flag { opacity: .15 !important; pointer-events: none; }
+.timeline, .bottom-tabs, .melon-btn { transition: opacity .35s ease, visibility .35s; }
+/* the form sits inside the oval (--oval-* set in js/app.js, updateOvalMask) */
+.lek-panel { position: absolute; z-index: 1200; left: var(--oval-cx, 50%); top: var(--oval-cy, 50%); transform: translate(-50%, -50%);
+  width: min(620px, calc(var(--oval-w, 800px) * .62)); max-height: calc(var(--oval-h, 500px) * .86); overflow-y: auto;
+  background: rgba(255,255,255,.97); border: 1.5px solid var(--go); box-shadow: 0 10px 40px rgba(0,0,0,.18);
+  padding: 22px 26px 20px; font: 13px/1.5 var(--font-body); color: var(--ink); opacity: 0; transition: opacity .35s ease; }
+.lek-panel[hidden] { display: none; }
+.is-lek .lek-panel { opacity: 1; }
+.lek-panel h2 { margin: 0; font: 400 20px var(--font-display); color: var(--go); }
+.lek-site { margin: 2px 0 10px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.lek-intro { margin: 0 0 14px; }
+.lek-close { position: absolute; top: 8px; right: 12px; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: var(--ink); }
+.lek-close:hover, .lek-close:focus-visible { color: #e5322d; }
+.lek-chips { border: 0; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.lek-chips legend { padding: 0; margin-bottom: 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.lek-chips button { font: 12px var(--font-display); background: #fff; color: var(--go); border: 1.5px solid var(--go); padding: 5px 9px; cursor: pointer; }
+.lek-chips button[aria-pressed="true"] { background: var(--go); color: #fff; }
+.lek-field { display: flex; flex-direction: column; gap: 5px; margin: 0 0 12px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; flex: 1; }
+.lek-field small { text-transform: none; letter-spacing: 0; }
+.lek-field textarea, .lek-field input { font: 13px/1.45 var(--font-body); color: var(--ink); text-transform: none; letter-spacing: 0;
+  border: 1.5px solid var(--line); background: #fff; padding: 8px 10px; border-radius: 0; resize: vertical; }
+.lek-field textarea:focus, .lek-field input:focus { outline: none; border-color: var(--go); }
+.lek-row { display: flex; gap: 12px; }
+.lek-error { margin: 0 0 8px; min-height: 1em; color: #e5322d; font-size: 12px; }
+.lek-submit { font: 15px var(--font-display); background: #fff; color: var(--go); border: 1.5px solid var(--go); padding: 10px 16px; cursor: pointer; }
+.lek-submit:hover, .lek-submit:focus-visible { background: var(--go); color: #fff; }
+.lek-thanks { margin: 0 0 12px; padding: 10px 12px; border: 1.5px solid var(--go); background: #f3faf5; }
+.lek-past h3 { margin: 16px 0 6px; font: 400 11px var(--font-display); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; border-top: 1px solid var(--line); padding-top: 12px; }
+.lek-past ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lek-past li { border-left: 3px solid var(--go); padding: 2px 0 2px 10px; }
+.lek-past li small { display: block; color: var(--muted); font-size: 11px; }
+@media (max-width: 719px) { .lek-panel { width: calc(100% - 24px); } .lek-row { flex-direction: column; gap: 0; } }
+/* LEK fills the whole oval: an oval panel exactly over the blue ring, with the form in a scrolling area that fits inside it */
+.lek-panel { width: var(--oval-w, 800px); height: var(--oval-h, 500px); max-height: none; overflow: hidden; padding: 0;
+  border-radius: 50%; border: 1.5px solid var(--go); box-shadow: none; background: rgba(255,255,255,.96); }
+.lek-inner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 70%; height: 80%; overflow-y: auto; padding: 4px 8px 12px; scrollbar-width: thin; }
+.lek-inner h2, .lek-site, .lek-inner > .lek-intro { text-align: center; }
+.lek-close { top: 9%; right: 21%; z-index: 1; }
+@media (max-width: 719px) { .lek-panel { width: var(--oval-w); } .lek-inner { width: 74%; height: 82%; } }
+.lek-inner { scrollbar-width: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 40px), transparent 100%); padding-bottom: 40px; }
+.lek-inner::-webkit-scrollbar { display: none; }
+/* LEK button: a green box under the date box and About, exactly as wide as the two together */
+.lek-btn { position: absolute; left: var(--lek-x, auto); right: var(--lek-right, var(--edge)); top: var(--lek-y, 64px); width: var(--lek-w, auto);
+  font: 15px var(--font-display); color: var(--go); background: #ffffff; border: 1.5px solid var(--go); padding: 7px 12px; cursor: pointer;
+  text-align: center; white-space: normal; line-height: 1.3; transition: opacity .4s ease, visibility .4s, background-color .15s, color .15s; }
+.lek-btn:hover, .lek-btn:focus-visible, .lek-btn[aria-expanded="true"] { background: var(--go); color: #ffffff; }
+.lek-btn { opacity: 0; visibility: hidden; pointer-events: none; }
+.is-site .lek-btn { opacity: 1; visibility: visible; pointer-events: auto; }
+.is-melon .lek-btn, .is-focus .lek-btn { opacity: 0; visibility: hidden; pointer-events: none; }

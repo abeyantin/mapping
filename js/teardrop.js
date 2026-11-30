@@ -21,12 +21,15 @@ window.Teardrop = (function () {
     const r = rng(seedText);
     const between = (a, b) => a + (b - a) * r();
 
-    const rx = cw / 2 * 1.3 + 8;              // head width (try 1.2–1.5)
-    const ry = ch / 2 * 1.38 + 10;            // head height
     const gap = between(36, 50) * Math.PI / 180;        // how wide the neck is
     const lean = between(-0.22, 0.22);                  // tip leans left/right
     const drop = between(1.35, 1.65);                   // how far the point hangs below
     const wob = between(0.04, 0.08);                    // lumpiness (try 0–0.12)
+    // Head big enough that the text box's corners sit well inside it, even where the outline dips in
+    // (1.41 = just touching an oval; higher = more room round the text)
+    const room = 1 / (1 - 1.6 * wob);
+    const rx = (cw / 2 * 1.5 + 12) * room;    // head width
+    const ry = (ch / 2 * 1.5 + 14) * room;    // head height
     const ph1 = r() * 6.28, ph2 = r() * 6.28;
 
     // Head: points around the top, leaving a gap at the bottom for the neck
@@ -69,7 +72,7 @@ window.Teardrop = (function () {
       height: stemEnd[1] + dy + 1,
       stemX: stemEnd[0] + dx,
       textX: dx - cw / 2,
-      textY: dy - ch / 2 - ry * 0.06
+      textY: dy - ch / 2                     // text centred in the head
     };
   }
 

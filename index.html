@@ -20,7 +20,13 @@
       <button type="button" class="melon-btn" id="melon-btn" aria-controls="suggest" aria-expanded="false" title="Open Melon">
         <img src="images/melon-logo-blue.png" alt="Melon">
       </button>
+      <!-- Site view: a sideways tear-drop pointing at the Melon logo (shape drawn by js/app.js, placeMelonTip) -->
+      <div class="melon-tip" id="melon-tip" role="button" tabindex="0"><svg class="melon-tip-shape" aria-hidden="true"><path class="drop"/><path class="stem"/></svg><span class="melon-tip-text">Open Melon to explore cross-species relationships and respond to interventions</span><button type="button" class="melon-tip-close" id="melon-tip-close" aria-label="Hide this tip">&times;</button></div>
+      <!-- Site view: the day on the timeline and the time now, in a box like About's -->
+      <div class="date-box" id="date-circle" aria-live="polite"><span id="dc-day">–</span> <span id="dc-date">–</span> <span class="date-box-sep" aria-hidden="true">·</span> <span id="dc-time">--:--</span></div>
       <a href="about.html" id="about-btn" aria-controls="about-page">About</a>
+      <!-- Site view: local ecological knowledge, under the date box and About and as wide as both (js/app.js, placeLekBtn); opens a form in the oval -->
+      <button type="button" class="lek-btn" id="lek-circle" aria-expanded="false" aria-controls="lek-panel">Submit local ecological knowledge</button>
     </nav>
   </header>
 
@@ -97,13 +103,10 @@
         <p>If the self-builder disagrees with the suggestion for any reason, they can &lsquo;challenge&rsquo;, by telling Melon why they disagree. This challenge will be used to further train Melon, to ensure that its future suggestions are more accurate and helpful.</p>
         </div>
         </div>
+        <!-- Action ↔ Challenge scale: at the bottom, pinned to the bottom of the screen so it's seen without scrolling (js/app.js, renderM1Scale) -->
+        <div class="melon-scale m1-scale" id="m1-scale"></div>
       </div>
     </section>
-    <div class="date-circle" id="date-circle" aria-live="polite">
-      <span class="date-circle-day" id="dc-day">–</span>
-      <span class="date-circle-date" id="dc-date">–</span>
-      <span class="date-circle-time" id="dc-time">--:--</span>
-    </div>
     <div class="site-bar">
       <div class="site-info" id="site-info">
         <button type="button" class="site-info-toggle" id="site-info-toggle" aria-expanded="false" aria-controls="site-info-body">
@@ -120,7 +123,43 @@
       </div>
     </div>
 
-    <p class="flag-prompt" id="flag-prompt">Click on a flag to learn more<button type="button" class="flag-prompt-close" id="flag-prompt-close" aria-label="Hide this tip">&times;</button></p>
+    <section class="lek-panel" id="lek-panel" aria-label="Submit local ecological knowledge" hidden>
+      <button type="button" class="lek-close" id="lek-close" aria-label="Close">&times;</button>
+      <div class="lek-inner" id="lek-inner">
+      <h2>Local ecological knowledge</h2>
+      <p class="lek-site" id="lek-site"></p>
+      <p class="lek-intro">Share what you know about this place: what used to grow or live here, how the land has been used, where water gathers, the stories people tell about it. Melon reads every submission alongside the self-builders&rsquo; flags.</p>
+      <p class="lek-thanks" id="lek-thanks" hidden></p>
+      <form id="lek-form">
+        <fieldset class="lek-chips" id="lek-topics"><legend>What is it about?</legend>
+          <button type="button" data-v="Species &amp; habitats">Species &amp; habitats</button>
+          <button type="button" data-v="Land history">Land history</button>
+          <button type="button" data-v="Water &amp; soil">Water &amp; soil</button>
+          <button type="button" data-v="Seasons &amp; weather">Seasons &amp; weather</button>
+          <button type="button" data-v="Stories &amp; memories">Stories &amp; memories</button>
+          <button type="button" data-v="Other">Other</button>
+        </fieldset>
+        <label class="lek-field">What do you know?
+          <textarea id="lek-text" rows="4" required placeholder="e.g. There used to be a pond at the north end where we caught newts in the 80s. It was filled in when the gasworks closed."></textarea></label>
+        <fieldset class="lek-chips lek-one" id="lek-source"><legend>How do you know this?</legend>
+          <button type="button" data-v="I&#39;ve seen it myself">I&rsquo;ve seen it myself</button>
+          <button type="button" data-v="Passed down to me">Passed down to me</button>
+          <button type="button" data-v="Heard locally">Heard locally</button>
+          <button type="button" data-v="Read or researched">Read or researched</button>
+        </fieldset>
+        <div class="lek-row">
+          <label class="lek-field">When is it from? <small>(optional)</small><input id="lek-when" type="text" placeholder="e.g. 1980s, every spring"></label>
+          <label class="lek-field">Your name <small>(optional)</small><input id="lek-name" type="text" autocomplete="name"></label>
+        </div>
+        <p class="lek-error" id="lek-error" aria-live="polite"></p>
+        <button type="submit" class="lek-submit">Submit to Melon</button>
+      </form>
+      <div class="lek-past" id="lek-past"></div>
+      </div>
+    </section>
+
+    <!-- "Click on a flag" tip: a tear-drop that js/app.js moves above one random flag in the open site -->
+    <div class="flag-prompt" id="flag-prompt"><svg class="bubble-shape" aria-hidden="true"><path class="drop"/><path class="stem"/></svg><p class="flag-prompt-text">Click on a flag to learn more</p><button type="button" class="flag-prompt-close" id="flag-prompt-close" aria-label="Hide this tip">&times;</button></div>
 
     <aside class="suggest is-open" id="suggest" aria-label="Melon, the community AI">
       <div class="suggest-head" id="suggest-toggle" title="Drag to move">
